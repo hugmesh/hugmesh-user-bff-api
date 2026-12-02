@@ -323,6 +323,13 @@ public class SsoAuthController {
         out.put("id", account.id());
         out.put("provider", account.provider());
         out.put("handle", account.handle());
+        // The name a person is shown as (the host shell's profile menu reads `label`). Without
+        // it the shell falls back to the account id, and a Casdoor account's id and handle are
+        // the subject UUID: "casdoor:<uuid>" where the name belongs. Omitted when unknown (an
+        // older admin-bff), never derived from the handle, which for those accounts IS the UUID.
+        if (!account.displayName().isBlank()) {
+            out.put("label", account.displayName());
+        }
         out.put("registrationComplete", account.registrationComplete());
         out.put("roles", account.roles());
         return out;

@@ -207,6 +207,43 @@ class SsoAuthControllerTest {
     }
 
     @Test
+    void sessionGet_withDisplayName_sendsItAsTheLabel() {
+        // The host shell shows session.label in its profile menu and falls back to the account
+        // id when there is none. A Casdoor account's id and handle are the subject UUID, so a
+        // session view without a label put "casdoor:<uuid>" where the person's name belongs.
+        AdminBffInternalClient.AccountView named = new AdminBffInternalClient.AccountView(
+                "casdoor:0b9c1f3e", "casdoor", "0b9c1f3e", true, List.of("user"),
+                "alice", "alice", "", "alice-display");
+        AdminBffInternalClient adminBff = mock(AdminBffInternalClient.class);
+        when(adminBff.resolveSession("bff_opaque")).thenReturn(Mono.just(
+                new AdminBffInternalClient.SessionResolution(named, "active", false)));
+
+        client(adminBff, true).get().uri("/bff/session")
+                .cookie(SessionCookieWebFilter.SESSION_COOKIE, "bff_opaque")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.label").isEqualTo("alice-display")
+                .jsonPath("$.handle").isEqualTo("0b9c1f3e");
+    }
+
+    @Test
+    void sessionGet_withoutDisplayName_sendsNoLabel_neverTheHandle() {
+        // An older admin-bff (or an account with no name yet) gives a blank display name. The
+        // view must then OMIT label rather than invent one from the handle, which for the
+        // affected accounts is the UUID: the shell's own fallback decides what to show.
+        AdminBffInternalClient adminBff = mock(AdminBffInternalClient.class);
+        when(adminBff.resolveSession("bff_opaque")).thenReturn(Mono.just(ACTIVE));
+
+        client(adminBff, true).get().uri("/bff/session")
+                .cookie(SessionCookieWebFilter.SESSION_COOKIE, "bff_opaque")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.label").doesNotExist();
+    }
+
+    @Test
     void sessionGet_noCookie_is401() {
         AdminBffInternalClient adminBff = mock(AdminBffInternalClient.class);
         client(adminBff, true).get().uri("/bff/session")
