@@ -24,7 +24,6 @@ import net.hugmesh.userbff.auth.AdminBffInternalClient.MeshUserView;
 import net.hugmesh.userbff.security.PrincipalDomain;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * The type-to-find box behind "start a chat", "invite to a room" and "invite to a game":
@@ -70,7 +69,7 @@ public class MemberDirectoryController {
         }
         boolean superadmin = Roles.isSuperadmin(jwt);
         String scope = principalDomain.forScope(jwt);   // null = superadmin; "__deny__" = unresolved issuer
-        return admin.searchMeshUsers(scope, superadmin, q, limit).map(rows -> reveal(rows, jwt));
+        return admin.searchMeshUsers(scope, superadmin, q, limit);
     }
 
     @PreAuthorize("hasRole('USER')")
@@ -90,35 +89,6 @@ public class MemberDirectoryController {
         }
         boolean superadmin = Roles.isSuperadmin(jwt);
         String scope = principalDomain.forScope(jwt);   // null = superadmin; "__deny__" = unresolved issuer
-        return admin.lookupMeshUsers(scope, superadmin, names).map(rows -> reveal(rows, jwt));
-    }
-
-    /**
-     * The Casdoor subject id (games access rules) and the {@code provider:handle} identity (wiki, tube and owncast
-     * "User subject" boxes) are what access-grant rules key on. The identity contains the invite handle, an e-mail
-     * address, so both are returned by admin-bff for this BFF and shown ONLY to a caller who manages grants:
-     * ADMIN, SUPERADMIN, MOD or any service admin role ({@code *_ADMIN}, e.g. GAMES_ADMIN). Everyone else gets
-     * {@code subject = null} and {@code identity = null} on every row.
-     */
-    static List<MeshUserView> reveal(List<MeshUserView> rows, Jwt jwt) {
-        if (managesGrants(jwt)) {
-            return rows;
-        }
-        return rows.stream()
-                .map(u -> new MeshUserView(u.username(), u.matrixLocalpart(), u.domain(), u.roleGroup(), null, null))
-                .toList();
-    }
-
-    static boolean managesGrants(Jwt jwt) {
-        if (Roles.isSuperadmin(jwt)) {
-            return true;
-        }
-        for (String raw : Roles.fromJwt(jwt)) {
-            String r = raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT).replaceFirst("^ROLE_", "");
-            if (r.equals("ADMIN") || r.equals("SUPERADMIN") || r.equals("MOD") || r.endsWith("_ADMIN")) {
-                return true;
-            }
-        }
-        return false;
+        return admin.lookupMeshUsers(scope, superadmin, names);
     }
 }
