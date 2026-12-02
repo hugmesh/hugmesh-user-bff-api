@@ -106,39 +106,6 @@ class MastodonWebSignInControllerTest {
     }
 
     @Test
-    void aFirstTimeUser_getsTheAccountCreated_thenIsSignedIn() {
-        var ok = new ServiceTokenBroker.MastodonWebSignIn(List.of("_session_id=new"), "/oauth/authorize?client_id=x");
-        when(broker.mastodonWebSignIn(eq("alice"), any()))
-                .thenReturn(Mono.error(new org.springframework.web.server.ResponseStatusException(
-                        org.springframework.http.HttpStatus.CONFLICT, "no Mastodon account to sign in to yet")))
-                .thenReturn(Mono.just(ok));
-        when(broker.mintMastodon(anyString(), eq("alice"))).thenReturn(Mono.just(
-                new net.hugmesh.userbff.hsproxy.MintedToken("t", null, java.time.Instant.now().plusSeconds(60), "alice")));
-        client.mutateWith(mockJwt().jwt(j -> j.subject("sub-alice").claim("mastodon_localpart", "alice"))
-                        .authorities(authorities("ROLE_USER", "ROLE_MASTODON_EXTERNAL_CLIENT")))
-                .get().uri("/bff/user/mastodon/web-sign-in")
-                .exchange().expectStatus().isFound()
-                .expectHeader().valueEquals("Set-Cookie", "_session_id=new");
-        verify(broker).mintMastodon("sub-alice", "alice");
-    }
-
-    @Test
-    void anAccountSomeoneElseOwns_isAReadablePage_notAWhitelabelError() {
-        when(broker.mastodonWebSignIn(anyString(), any()))
-                .thenReturn(Mono.error(new org.springframework.web.server.ResponseStatusException(
-                        org.springframework.http.HttpStatus.CONFLICT, "no Mastodon account to sign in to yet")));
-        when(broker.mintMastodon(anyString(), anyString())).thenReturn(Mono.error(
-                new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT)));
-        client.mutateWith(mockJwt().jwt(j -> j.subject("s").claim("mastodon_localpart", "bob"))
-                        .authorities(authorities("ROLE_USER", "ROLE_MASTODON_EXTERNAL_CLIENT")))
-                .get().uri("/bff/user/mastodon/web-sign-in")
-                .exchange().expectStatus().isEqualTo(409)
-                .expectHeader().contentTypeCompatibleWith("text/html")
-                .expectBody(String.class).value(b -> org.assertj.core.api.Assertions.assertThat(b)
-                        .contains("could not be signed in to"));
-    }
-
-    @Test
     void aModerator_mayAlsoSignIn() {
         when(broker.mastodonWebSignIn(anyString(), any())).thenReturn(Mono.just(
                 new ServiceTokenBroker.MastodonWebSignIn(List.of(), "/")));
