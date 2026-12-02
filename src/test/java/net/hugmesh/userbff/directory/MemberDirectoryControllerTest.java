@@ -47,9 +47,9 @@ class MemberDirectoryControllerTest {
     void setUp() {
         admin = mock(AdminBffInternalClient.class);
         when(admin.searchMeshUsers(any(), anyBoolean(), anyString(), anyInt()))
-                .thenReturn(Mono.just(List.of(new MeshUserView("alice", "alice", "brandx", "member", "sub-alice", "google:alice@example.org"))));
+                .thenReturn(Mono.just(List.of(new MeshUserView("alice", "alice", "brandx", "member"))));
         when(admin.lookupMeshUsers(any(), anyBoolean(), org.mockito.ArgumentMatchers.anyList()))
-                .thenReturn(Mono.just(List.of(new MeshUserView("alice", "alice", "brandx", "admin", "sub-alice", "google:alice@example.org"))));
+                .thenReturn(Mono.just(List.of(new MeshUserView("alice", "alice", "brandx", "admin"))));
         controller = new MemberDirectoryController(admin, new PrincipalDomain(MULTI), new DirectoryRateLimiter());
     }
 
@@ -151,26 +151,5 @@ class MemberDirectoryControllerTest {
         StepVerifier.create(controller.lookup(who, List.of("alice")))
                 .expectErrorSatisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS))
                 .verify();
-    }
-
-    @Test
-    void the_subject_id_is_shown_only_to_callers_who_manage_grants() {
-        for (List<String> roles : List.of(List.of("admin", "user"), List.of("mod", "user"), List.of("superadmin"), List.of("games_admin", "user"), List.of("ROLE_WIKI_ADMIN"))) {
-            StepVerifier.create(controller.search(jwt("https://id.brandx.example", "s-" + roles, roles), "ali", 10))
-                    .assertNext(l -> {
-                        assertThat(l.get(0).subject()).as("subject for %s", roles).isEqualTo("sub-alice");
-                        assertThat(l.get(0).identity()).as("identity for %s", roles).isEqualTo("google:alice@example.org");
-                    }).verifyComplete();
-        }
-        for (List<String> roles : List.of(List.of("user"), List.of("user", "games", "matrix"), List.<String>of())) {
-            StepVerifier.create(controller.search(jwt("https://id.brandx.example", "p-" + roles, roles), "ali", 10))
-                    .assertNext(l -> {
-                        assertThat(l.get(0).subject()).as("subject for %s", roles).isNull();
-                        assertThat(l.get(0).identity()).as("identity (an e-mail) for %s", roles).isNull();
-                        assertThat(l.get(0).username()).isEqualTo("alice");   // the rest of the row is untouched
-                    }).verifyComplete();
-        }
-        StepVerifier.create(controller.lookup(jwt("https://id.brandx.example", "plain", List.of("user")), List.of("alice")))
-                .assertNext(l -> { assertThat(l.get(0).subject()).isNull(); assertThat(l.get(0).identity()).isNull(); }).verifyComplete();
     }
 }
