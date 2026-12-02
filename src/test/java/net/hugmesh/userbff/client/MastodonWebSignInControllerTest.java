@@ -67,6 +67,17 @@ class MastodonWebSignInControllerTest {
     }
 
     @Test
+    void theRefusalIsAReadablePage_notAnEmpty403() {
+        client.mutateWith(mockJwt().jwt(j -> j.subject("u").claim("mastodon_localpart", "u"))
+                        .authorities(authorities("ROLE_USER")))
+                .get().uri("/bff/user/mastodon/web-sign-in")
+                .exchange().expectStatus().isForbidden()
+                .expectHeader().contentTypeCompatibleWith("text/html")
+                .expectBody(String.class).value(b -> org.assertj.core.api.Assertions.assertThat(b)
+                        .contains("Ask them to give your account the Mastodon external-client right"));
+    }
+
+    @Test
     void matrixExternalClientAlone_isNotEnough() {
         client.mutateWith(mockJwt().jwt(j -> j.subject("u").claim("mastodon_localpart", "u"))
                         .authorities(authorities("ROLE_USER", "ROLE_MATRIX_EXTERNAL_CLIENT")))

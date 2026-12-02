@@ -7,6 +7,9 @@ import net.hugmesh.userbff.hsproxy.ServiceTokenBroker;
 import org.springframework.http.HttpCookie;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -76,5 +79,21 @@ public class MastodonWebSignInController {
                 })
                 .onErrorMap(e -> e instanceof ResponseStatusException ? e
                         : new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Mastodon sign-in failed", e));
+    }
+
+    /**
+     * A person who may not connect their own client lands here in a BROWSER (Mastodon sent their app's sign-in to it),
+     * so the refusal says what happened and who can change it instead of leaving an empty 403 page.
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<String> notGranted(AccessDeniedException e) {
+        String page = "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Connecting your own Mastodon app</title>"
+                + "<body style=\"font-family:system-ui,sans-serif;max-width:34rem;margin:3rem auto;padding:0 1rem\">"
+                + "<h1>Your account can't connect its own Mastodon app yet</h1>"
+                + "<p>Connecting an app such as Tusky or Ivory needs a right that an administrator or moderator grants. "
+                + "Ask them to give your account the Mastodon external-client right, then open the app's sign-in again.</p>"
+                + "<p><a href=\"/\">Back to the site</a></p></body></html>";
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).contentType(MediaType.TEXT_HTML)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store").body(page);
     }
 }
