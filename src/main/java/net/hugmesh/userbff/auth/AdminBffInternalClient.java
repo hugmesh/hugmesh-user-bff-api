@@ -290,7 +290,7 @@ public class AdminBffInternalClient {
 
     /** One mesh user as admin-bff's member directory returns it (no e-mail, by construction). */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record MeshUserView(String username, String matrixLocalpart, String domain, String roleGroup) {
+    public record MeshUserView(String username, String matrixLocalpart, String domain, String roleGroup, String subject, String identity) {
     }
 
     private static final org.springframework.core.ParameterizedTypeReference<List<MeshUserView>> MESH_USERS_TYPE =
