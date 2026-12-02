@@ -9,6 +9,9 @@
     "url" : ""
   } ],
   "tags" : [ {
+    "name" : "Mastodon web sign-in",
+    "description" : "Signs the caller in to Mastodon's web session so their own app can finish OAuth in the browser."
+  }, {
     "name" : "Character-parts",
     "description" : "The caller's OWN user-drawn character parts (owner = JWT subject). SVG is server-sanitized before storage and reviewed by a moderator."
   }, {
@@ -1931,6 +1934,18 @@
         }
       }
     },
+    "/bff/user/mastodon/web-sign-in" : {
+      "get" : {
+        "tags" : [ "Mastodon web sign-in" ],
+        "summary" : "Sign the caller in to Mastodon's web session (their own app's browser OAuth). Requires the Mastodon external-client right (or moderator/admin).",
+        "operationId" : "webSignIn",
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
     "/bff/user/internal/notification-preferences/{owner}" : {
       "get" : {
         "tags" : [ "Notification preferences (internal read)" ],
@@ -2066,6 +2081,140 @@
                   "type" : "object",
                   "additionalProperties" : {
                     "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/user/directory/search" : {
+      "get" : {
+        "tags" : [ "member-directory-controller" ],
+        "summary" : "Find mesh users by name (own domain; every domain for a superadmin).",
+        "operationId" : "search",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "maximum" : 25,
+            "minimum" : 1,
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 10
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Up to limit matches, best first (empty under 2 characters).",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MeshUserView"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Missing or invalid Casdoor JWT.",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MeshUserView"
+                  }
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many lookups; keep typing slower.",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MeshUserView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/user/directory/lookup" : {
+      "get" : {
+        "tags" : [ "member-directory-controller" ],
+        "summary" : "Label people you already have by exact name (own domain; every domain for a superadmin).",
+        "operationId" : "lookup",
+        "parameters" : [ {
+          "name" : "names",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "maxItems" : 50,
+            "minItems" : 0,
+            "type" : "array",
+            "items" : {
+              "maxLength" : 200,
+              "minLength" : 0,
+              "type" : "string"
+            },
+            "default" : [ ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "The matching mesh users, with their public staff tier.",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MeshUserView"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Missing or invalid Casdoor JWT.",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MeshUserView"
+                  }
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many lookups; slow down.",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MeshUserView"
                   }
                 }
               }
@@ -3642,6 +3791,29 @@
             "type" : "string"
           },
           "visibility" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MeshUserView" : {
+        "type" : "object",
+        "properties" : {
+          "username" : {
+            "type" : "string"
+          },
+          "matrixLocalpart" : {
+            "type" : "string"
+          },
+          "domain" : {
+            "type" : "string"
+          },
+          "roleGroup" : {
+            "type" : "string"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "identity" : {
             "type" : "string"
           }
         }
