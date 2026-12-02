@@ -69,7 +69,13 @@ public class MastodonWebSignInController {
             }
         }
         return identity.mastodonLocalpart(jwt)
-                .flatMap(localpart -> broker.mastodonWebSignIn(localpart, mastodonCookies))
+                .flatMap(localpart -> broker.mastodonWebSignIn(localpart, mastodonCookies)
+                        // First time here: the person has never opened Mastodon on the site, so there is no account to sign
+                        // in to. Create it the way the site does (the broker's mint registers it), then sign in once more.
+                        .onErrorResume(e -> e instanceof ResponseStatusException r
+                                        && r.getStatusCode().value() == HttpStatus.CONFLICT.value(),
+                                e -> broker.mintMastodon(jwt.getSubject(), localpart)
+                                        .then(Mono.defer(() -> broker.mastodonWebSignIn(localpart, mastodonCookies)))))
                 .map(result -> {
                     ResponseEntity.BodyBuilder b = ResponseEntity.status(HttpStatus.FOUND)
                             .header(HttpHeaders.LOCATION, result.redirectPath())
@@ -85,6 +91,20 @@ public class MastodonWebSignInController {
      * A person who may not connect their own client lands here in a BROWSER (Mastodon sent their app's sign-in to it),
      * so the refusal says what happened and who can change it instead of leaving an empty 403 page.
      */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<String> failed(ResponseStatusException e) {
+        boolean conflict = e.getStatusCode().value() == HttpStatus.CONFLICT.value();
+        String what = conflict
+                ? "Your Mastodon account could not be signed in to. It may have been created some other way, so ask an administrator."
+                : "Mastodon is not answering right now. Try the app's sign-in again in a minute.";
+        String page = "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Connecting your own Mastodon app</title>"
+                + "<body style=\"font-family:system-ui,sans-serif;max-width:34rem;margin:3rem auto;padding:0 1rem\">"
+                + "<h1>We could not finish connecting your Mastodon app</h1><p>" + what + "</p>"
+                + "<p><a href=\"/\">Back to the site</a></p></body></html>";
+        return ResponseEntity.status(e.getStatusCode()).contentType(MediaType.TEXT_HTML)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store").body(page);
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<String> notGranted(AccessDeniedException e) {
         String page = "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Connecting your own Mastodon app</title>"
