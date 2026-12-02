@@ -290,7 +290,7 @@ public class AdminBffInternalClient {
 
     /** One mesh user as admin-bff's member directory returns it (no e-mail, by construction). */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record MeshUserView(String username, String matrixLocalpart, String domain, String roleGroup) {
+    public record MeshUserView(String username, String matrixLocalpart, String domain) {
     }
 
     private static final org.springframework.core.ParameterizedTypeReference<List<MeshUserView>> MESH_USERS_TYPE =
@@ -310,25 +310,6 @@ public class AdminBffInternalClient {
                 .uri(b -> b.path("/bff/internal/directory/search")
                         .queryParam("q", q)
                         .queryParam("limit", limit)
-                        .queryParam("domain", domain == null ? "" : domain)
-                        .queryParam("superadmin", superadmin)
-                        .build())
-                .retrieve()
-                .bodyToMono(MESH_USERS_TYPE)
-                .defaultIfEmpty(List.of());
-    }
-
-    /**
-     * Exact-name lookup ({@code GET /bff/internal/directory/lookup}) for a panel labelling people it already
-     * has (a friends list); same scope, same fail-closed stub semantics as {@link #searchMeshUsers}.
-     */
-    public Mono<List<MeshUserView>> lookupMeshUsers(String domain, boolean superadmin, List<String> names) {
-        if (http == null) {
-            return stub("lookupMeshUsers");
-        }
-        return http.get()
-                .uri(b -> b.path("/bff/internal/directory/lookup")
-                        .queryParam("names", names)
                         .queryParam("domain", domain == null ? "" : domain)
                         .queryParam("superadmin", superadmin)
                         .build())
