@@ -47,7 +47,9 @@ class MemberDirectoryControllerTest {
     void setUp() {
         admin = mock(AdminBffInternalClient.class);
         when(admin.searchMeshUsers(any(), anyBoolean(), anyString(), anyInt()))
-                .thenReturn(Mono.just(List.of(new MeshUserView("alice", "alice", "brandx"))));
+                .thenReturn(Mono.just(List.of(new MeshUserView("alice", "alice", "brandx", "member"))));
+        when(admin.lookupMeshUsers(any(), anyBoolean(), org.mockito.ArgumentMatchers.anyList()))
+                .thenReturn(Mono.just(List.of(new MeshUserView("alice", "alice", "brandx", "admin"))));
         controller = new MemberDirectoryController(admin, new PrincipalDomain(MULTI), new DirectoryRateLimiter());
     }
 
@@ -122,5 +124,32 @@ class MemberDirectoryControllerTest {
         assertThat(l.tryAcquire("b")).as("another subject is unaffected").isTrue();
         now[0] += DirectoryRateLimiter.WINDOW_MILLIS + 1;
         assertThat(l.tryAcquire("a")).as("the window slid").isTrue();
+    }
+
+    @Test
+    void lookup_forwards_the_callers_scope_never_a_browser_named_one() {
+        StepVerifier.create(controller.lookup(jwt("https://id.brandx.example", "u1", List.of("user")), List.of("alice", "bob")))
+                .assertNext(l -> assertThat(l.get(0).roleGroup()).isEqualTo("admin")).verifyComplete();
+        verify(admin).lookupMeshUsers("brandx", false, List.of("alice", "bob"));
+
+        StepVerifier.create(controller.lookup(jwt("https://id.brandx.example", "root", List.of("superadmin")), List.of("alice")))
+                .expectNextCount(1).verifyComplete();
+        verify(admin).lookupMeshUsers(isNull(), eq(true), eq(List.of("alice")));
+
+        StepVerifier.create(controller.lookup(jwt("https://evil.example", "u3", List.of("user")), List.of("alice")))
+                .expectNextCount(1).verifyComplete();
+        verify(admin).lookupMeshUsers("__deny__", false, List.of("alice"));
+    }
+
+    @Test
+    void lookup_shares_the_rate_limit_with_search() {
+        Jwt who = jwt("https://id.brandx.example", "mixed", List.of("user"));
+        for (int i = 0; i < DirectoryRateLimiter.MAX_REQUESTS; i++) {
+            StepVerifier.create(i % 2 == 0 ? controller.search(who, "ali", 10).then() : controller.lookup(who, List.of("alice")).then())
+                    .verifyComplete();
+        }
+        StepVerifier.create(controller.lookup(who, List.of("alice")))
+                .expectErrorSatisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS))
+                .verify();
     }
 }

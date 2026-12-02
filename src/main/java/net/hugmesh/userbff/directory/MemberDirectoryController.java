@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -69,5 +70,25 @@ public class MemberDirectoryController {
         boolean superadmin = Roles.isSuperadmin(jwt);
         String scope = principalDomain.forScope(jwt);   // null = superadmin; "__deny__" = unresolved issuer
         return admin.searchMeshUsers(scope, superadmin, q, limit);
+    }
+
+    @PreAuthorize("hasRole('USER')")
+    @Operation(summary = "Label people you already have by exact name (own domain; every domain for a superadmin).")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "The matching mesh users, with their public staff tier."),
+        @ApiResponse(responseCode = "401", description = "Missing or invalid Casdoor JWT."),
+        @ApiResponse(responseCode = "429", description = "Too many lookups; slow down.")
+    })
+    @GetMapping("/lookup")
+    public Mono<List<MeshUserView>> lookup(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(name = "names", required = false, defaultValue = "") @NotNull
+            @Size(max = 50) List<@Size(max = 200) String> names) {
+        if (!limiter.tryAcquire(jwt.getSubject())) {
+            return Mono.error(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "too many lookups"));
+        }
+        boolean superadmin = Roles.isSuperadmin(jwt);
+        String scope = principalDomain.forScope(jwt);   // null = superadmin; "__deny__" = unresolved issuer
+        return admin.lookupMeshUsers(scope, superadmin, names);
     }
 }
