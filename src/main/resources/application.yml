@@ -351,6 +351,19 @@ app:
     public-url: "${APP_MATRIX_SSO_PUBLIC_URL:}"
     # Where the homeserver itself reaches this service for token + userinfo (compose/cluster network).
     internal-url: "${APP_MATRIX_SSO_INTERNAL_URL:http://hugmesh-user-bff-api:8080}"
+  # Sign-in provider for the assistant's chat web app (Open WebUI). Ships DARK: without enabled=true, a client secret,
+  # a signing key (32+ chars), the app's exact callback URL and the site's public URL every endpoint 503s.
+  assistant-sso:
+    enabled: "${APP_ASSISTANT_SSO_ENABLED:false}"
+    client-id: "${APP_ASSISTANT_SSO_CLIENT_ID:app-open-webui}"
+    client-secret: "${APP_ASSISTANT_SSO_CLIENT_SECRET:}"
+    signing-key: "${APP_ASSISTANT_SSO_SIGNING_KEY:}"
+    # The app's own callback, exact-match only (Open WebUI: <its public url>/oauth/oidc/callback).
+    redirect-uri: "${APP_ASSISTANT_SSO_REDIRECT_URI:}"
+    # The SITE's public base, where the person's session lives; the authorize page is <public-url>/oauth/assistant/authorize.
+    public-url: "${APP_ASSISTANT_SSO_PUBLIC_URL:}"
+    # Where the app itself reaches this service for token + userinfo (compose/cluster network).
+    internal-url: "${APP_ASSISTANT_SSO_INTERNAL_URL:http://hugmesh-user-bff-api:8080}"
   hs-token:
     enabled: "${APP_HS_TOKEN_ENABLED:true}"
     key: "${APP_HS_TOKEN_KEY:}"
