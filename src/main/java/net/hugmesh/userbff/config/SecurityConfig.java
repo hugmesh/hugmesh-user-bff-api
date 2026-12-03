@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.convert.converter.Converter;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
@@ -276,6 +277,8 @@ public class SecurityConfig {
         // Assistant (Open WebUI) SSO provider: the same shape and the same reason (dark until app.assistant-sso is on).
         ex.pathMatchers("/bff/user/assistant-sso/authorize", "/bff/user/assistant-sso/token",
                 "/bff/user/assistant-sso/userinfo", "/bff/user/assistant-sso/openid-configuration").permitAll();
+        // The personal card at <name>.<domain>: the page itself decides what a stranger may see (public cards only).
+        ex.pathMatchers(HttpMethod.GET, "/bff/user/card/by-host").permitAll();
         ex.pathMatchers("/bff/user/**").authenticated();
     }
 
