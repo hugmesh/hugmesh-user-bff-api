@@ -339,6 +339,18 @@ app:
   # registry.enabled: write the SHA-256 mint hash to the gateway hs_tokens registry so
   # the gateway HomeserverTokenRevocationFilter keeps working. Default OFF (the custody
   # row + decrypted token are the source of truth; the gateway hash converges next tick).
+  # Sign-in provider for a person's OWN Matrix app (the homeserver's m.login.sso delegates here). Ships DARK:
+  # without enabled=true, a client secret, a signing key (32+ chars) and the public URL every endpoint 503s.
+  matrix-sso:
+    enabled: "${APP_MATRIX_SSO_ENABLED:false}"
+    client-id: "${APP_MATRIX_SSO_CLIENT_ID:app-tuwunel}"
+    client-secret: "${APP_MATRIX_SSO_CLIENT_SECRET:}"
+    signing-key: "${APP_MATRIX_SSO_SIGNING_KEY:}"
+    # The public base the browser and the homeserver's callback live on (e.g. https://chat.example); the callback is
+    # <public-url>/_matrix/client/unstable/login/sso/callback/<client-id>, exact-match only.
+    public-url: "${APP_MATRIX_SSO_PUBLIC_URL:}"
+    # Where the homeserver itself reaches this service for token + userinfo (compose/cluster network).
+    internal-url: "${APP_MATRIX_SSO_INTERNAL_URL:http://hugmesh-user-bff-api:8080}"
   hs-token:
     enabled: "${APP_HS_TOKEN_ENABLED:true}"
     key: "${APP_HS_TOKEN_KEY:}"
