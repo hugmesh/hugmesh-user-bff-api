@@ -148,7 +148,7 @@ public class MatrixSsoController {
         }
         return json(HttpStatus.OK, Map.of(
                 "issuer", publicUrl,
-                "authorization_endpoint", publicUrl + "/sso/matrix/authorize",
+                "authorization_endpoint", publicUrl + "/oauth/matrix/authorize",
                 "token_endpoint", internalUrl + "/bff/user/matrix-sso/token",
                 "userinfo_endpoint", internalUrl + "/bff/user/matrix-sso/userinfo",
                 "response_types_supported", java.util.List.of("code"),
