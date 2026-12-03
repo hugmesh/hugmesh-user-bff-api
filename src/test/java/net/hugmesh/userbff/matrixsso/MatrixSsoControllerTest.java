@@ -151,7 +151,7 @@ class MatrixSsoControllerTest {
     void discovery_namesThePublicAuthorizeUrl_andTheInternalTokenAndUserinfoUrls() {
         client.get().uri("/bff/user/matrix-sso/openid-configuration").exchange().expectStatus().isOk()
                 .expectBody().jsonPath("$.issuer").isEqualTo("https://site.example")
-                .jsonPath("$.authorization_endpoint").isEqualTo("https://site.example/oauth/matrix/authorize")
+                .jsonPath("$.authorization_endpoint").isEqualTo("https://site.example/sso/matrix/authorize")
                 .jsonPath("$.token_endpoint").isEqualTo("http://bff.internal:8080/bff/user/matrix-sso/token")
                 .jsonPath("$.userinfo_endpoint").isEqualTo("http://bff.internal:8080/bff/user/matrix-sso/userinfo");
     }
