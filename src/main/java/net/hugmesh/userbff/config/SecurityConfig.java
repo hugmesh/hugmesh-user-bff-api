@@ -273,6 +273,9 @@ public class SecurityConfig {
         // 503 until app.matrix-sso is on), so they sit before the /bff/user/** floor, which would 401 the homeserver.
         ex.pathMatchers("/bff/user/matrix-sso/authorize", "/bff/user/matrix-sso/token",
                 "/bff/user/matrix-sso/userinfo", "/bff/user/matrix-sso/openid-configuration").permitAll();
+        // Assistant (Open WebUI) SSO provider: the same shape and the same reason (dark until app.assistant-sso is on).
+        ex.pathMatchers("/bff/user/assistant-sso/authorize", "/bff/user/assistant-sso/token",
+                "/bff/user/assistant-sso/userinfo", "/bff/user/assistant-sso/openid-configuration").permitAll();
         ex.pathMatchers("/bff/user/**").authenticated();
     }
 
@@ -379,16 +382,22 @@ public class SecurityConfig {
      */
     private static ServerAuthenticationConverter skipBffTokenConverter() {
         ServerBearerTokenAuthenticationConverter delegate = new ServerBearerTokenAuthenticationConverter();
-        return exchange -> {
-            String auth = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-            if (auth != null && auth.startsWith("Bearer ")
-                    && (auth.substring(7).trim().startsWith(BffSessionAuthenticationWebFilter.BFF_PREFIX)
-                        // the Matrix SSO provider's own access token: opaque, checked by its userinfo endpoint
-                        || auth.substring(7).trim().startsWith(net.hugmesh.userbff.matrixsso.MatrixSsoTokens.ACCESS_PREFIX))) {
-                return Mono.empty();   // opaque bff_ session -> not a JWT, app-layer resolves it.
-            }
-            return delegate.convert(exchange);
-        };
+        return exchange -> isOpaqueToken(exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION))
+                ? Mono.empty()   // opaque bff_ session or provider access token -> not a JWT, the app layer resolves it.
+                : delegate.convert(exchange);
+    }
+
+    /** A bearer that is an opaque session or one of the SSO providers' own access tokens, never a JWT. */
+    private static boolean isOpaqueToken(String authorization) {
+        if (authorization == null || !authorization.startsWith("Bearer ")) {
+            return false;
+        }
+        String t = authorization.substring(7).trim();
+        return t.startsWith(BffSessionAuthenticationWebFilter.BFF_PREFIX)
+                // the Matrix SSO provider's own access token: checked by its userinfo endpoint
+                || t.startsWith(net.hugmesh.userbff.matrixsso.MatrixSsoTokens.ACCESS_PREFIX)
+                // the assistant SSO provider's own access token: checked by its userinfo endpoint
+                || t.startsWith(net.hugmesh.userbff.assistantsso.AssistantSsoTokens.ACCESS_PREFIX);
     }
 
     /**
