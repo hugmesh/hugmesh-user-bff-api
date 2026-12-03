@@ -267,6 +267,12 @@ public class SecurityConfig {
         // every authenticated principal, so .authenticated() == the ROLE_USER floor.
         // Owner-enforcement (owner = JWT subject) AND domain-scope (DOMAIN_<x>) are
         // enforced in the services.
+        // Matrix SSO provider (the homeserver's single sign-on, for a person's own Matrix app). Each endpoint does its own
+        // checking: authorize needs the site session AND the external-client right and answers a readable page otherwise;
+        // token needs the client secret + PKCE; userinfo needs a signed access token. permitAll only EXPOSES them (they
+        // 503 until app.matrix-sso is on), so they sit before the /bff/user/** floor, which would 401 the homeserver.
+        ex.pathMatchers("/bff/user/matrix-sso/authorize", "/bff/user/matrix-sso/token",
+                "/bff/user/matrix-sso/userinfo", "/bff/user/matrix-sso/openid-configuration").permitAll();
         ex.pathMatchers("/bff/user/**").authenticated();
     }
 
@@ -376,7 +382,9 @@ public class SecurityConfig {
         return exchange -> {
             String auth = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
             if (auth != null && auth.startsWith("Bearer ")
-                    && auth.substring(7).trim().startsWith(BffSessionAuthenticationWebFilter.BFF_PREFIX)) {
+                    && (auth.substring(7).trim().startsWith(BffSessionAuthenticationWebFilter.BFF_PREFIX)
+                        // the Matrix SSO provider's own access token: opaque, checked by its userinfo endpoint
+                        || auth.substring(7).trim().startsWith(net.hugmesh.userbff.matrixsso.MatrixSsoTokens.ACCESS_PREFIX))) {
                 return Mono.empty();   // opaque bff_ session -> not a JWT, app-layer resolves it.
             }
             return delegate.convert(exchange);

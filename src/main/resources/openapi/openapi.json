@@ -78,6 +78,9 @@
     "name" : "Notification preferences",
     "description" : "Per-category notification preferences (owner = JWT subject, domain-scoped). account-restriction is forced-on / un-silenceable."
   }, {
+    "name" : "Matrix SSO provider",
+    "description" : "Sign-in for a person's own Matrix app, gated on the external-client right."
+  }, {
     "name" : "Character-moderation (internal receiver)",
     "description" : "SERVICE-PRINCIPAL ONLY part/sticker status flip (PENDING→ACTIVE/REJECTED) when a moderator resolves the finding. PENDING-guarded + idempotent (a no-op/unknown id is a 404)."
   }, {
@@ -1033,6 +1036,36 @@
         }
       }
     },
+    "/bff/user/matrix-sso/token" : {
+      "post" : {
+        "tags" : [ "Matrix SSO provider" ],
+        "summary" : "Token endpoint for the homeserver (client secret + PKCE).",
+        "operationId" : "token",
+        "parameters" : [ {
+          "name" : "Authorization",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/user/internal/notifications" : {
       "post" : {
         "tags" : [ "Notifications (internal deliver)" ],
@@ -1927,6 +1960,120 @@
                   "additionalProperties" : {
                     "type" : "object"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/user/matrix-sso/userinfo" : {
+      "get" : {
+        "tags" : [ "Matrix SSO provider" ],
+        "summary" : "Userinfo endpoint for the homeserver: the Matrix localpart the access token was issued for.",
+        "operationId" : "userinfo",
+        "parameters" : [ {
+          "name" : "Authorization",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/user/matrix-sso/openid-configuration" : {
+      "get" : {
+        "tags" : [ "Matrix SSO provider" ],
+        "summary" : "OpenID discovery document the homeserver reads: the browser-facing authorize URL on the public name, and the token and userinfo URLs on the internal network.",
+        "operationId" : "discovery",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/user/matrix-sso/authorize" : {
+      "get" : {
+        "tags" : [ "Matrix SSO provider" ],
+        "summary" : "Authorize endpoint for the homeserver's single sign-on (browser). Needs the site session and the Matrix external-client right.",
+        "operationId" : "authorize",
+        "parameters" : [ {
+          "name" : "client_id",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "redirect_uri",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "response_type",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "state",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "code_challenge",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "code_challenge_method",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string"
                 }
               }
             }
