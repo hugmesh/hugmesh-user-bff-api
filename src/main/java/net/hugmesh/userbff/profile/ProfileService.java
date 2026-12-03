@@ -241,12 +241,22 @@ public class ProfileService {
             // repo.save() returns the SAME instance it was handed, so publishing with
             // owned.displayName() sends byte-identical bytes to what the post-save order did.
             return federation.publishVanity(normalizedUsername, owned.displayName())
+                    .onErrorResume(ProfileService::noCustomPageUploaded, e -> Mono.empty())
                     .then(repo.save(owned, domain))
                     .flatMap(saved -> syncHomeserverDisplayName(owner, saved).thenReturn(saved));
         }
         return repo.save(owned, domain)
                 .flatMap(saved -> syncVanityUnpublish(normalizedUsername).thenReturn(saved))
                 .flatMap(saved -> syncHomeserverDisplayName(owner, saved).thenReturn(saved));
+    }
+
+    /**
+     * federation-api answers 404 to a publish when the person has uploaded no custom page bundle. That is the normal
+     * case: the personal card is rendered by user-bff itself (see {@code CardController}), so it needs no bundle and
+     * the save must go on. Every other refusal (403 not the owner, 409, 400 reserved name, 5xx) still stops the save.
+     */
+    private static boolean noCustomPageUploaded(Throwable e) {
+        return e instanceof ApiException api && api.status() == org.springframework.http.HttpStatus.NOT_FOUND;
     }
 
     /**
