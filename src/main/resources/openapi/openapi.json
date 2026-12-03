@@ -9,9 +9,6 @@
     "url" : ""
   } ],
   "tags" : [ {
-    "name" : "Assistant SSO provider",
-    "description" : "Sign-in for the assistant's chat web app."
-  }, {
     "name" : "Mastodon web sign-in",
     "description" : "Signs the caller in to Mastodon's web session so their own app can finish OAuth in the browser."
   }, {
@@ -1519,36 +1516,6 @@
         }
       }
     },
-    "/bff/user/assistant-sso/token" : {
-      "post" : {
-        "tags" : [ "Assistant SSO provider" ],
-        "summary" : "Token endpoint for the app (client secret + PKCE).",
-        "operationId" : "token_1",
-        "parameters" : [ {
-          "name" : "Authorization",
-          "in" : "header",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "object",
-                  "additionalProperties" : {
-                    "type" : "object"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/bff/sessionOut" : {
       "post" : {
         "tags" : [ "SSO auth" ],
@@ -2598,120 +2565,6 @@
                 "schema" : {
                   "type" : "string",
                   "format" : "byte"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/bff/user/assistant-sso/userinfo" : {
-      "get" : {
-        "tags" : [ "Assistant SSO provider" ],
-        "summary" : "Userinfo endpoint for the app: who the access token was issued for.",
-        "operationId" : "userinfo_1",
-        "parameters" : [ {
-          "name" : "Authorization",
-          "in" : "header",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "object",
-                  "additionalProperties" : {
-                    "type" : "object"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/bff/user/assistant-sso/openid-configuration" : {
-      "get" : {
-        "tags" : [ "Assistant SSO provider" ],
-        "summary" : "OpenID discovery document the app reads: the browser-facing authorize URL on the site's public name, and the token and userinfo URLs on the internal network.",
-        "operationId" : "discovery_1",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "object",
-                  "additionalProperties" : {
-                    "type" : "object"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/bff/user/assistant-sso/authorize" : {
-      "get" : {
-        "tags" : [ "Assistant SSO provider" ],
-        "summary" : "Authorize endpoint for the assistant app's single sign-on (browser). Needs the site session.",
-        "operationId" : "authorize_1",
-        "parameters" : [ {
-          "name" : "client_id",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "redirect_uri",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "response_type",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "state",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "code_challenge",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "code_challenge_method",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "string"
                 }
               }
             }
