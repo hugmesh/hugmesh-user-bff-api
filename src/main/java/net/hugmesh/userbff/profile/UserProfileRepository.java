@@ -35,11 +35,6 @@ public class UserProfileRepository {
     }
 
     /** Back-compat overload — scopes to the platform {@code default} domain. */
-    /** The profile served at {@code <label>.<domain>}; empty unless that person turned the subdomain on. */
-    public Mono<UserProfile> findByVanityLabel(String label) {
-        return repo.findFirstByVanityUsernameAndVanitySubdomainEnabledTrue(label).map(UserProfileRepository::toWire);
-    }
-
     public Mono<UserProfile> find(String userId) {
         return find(userId, DomainRegistry.DEFAULT_DOMAIN);
     }

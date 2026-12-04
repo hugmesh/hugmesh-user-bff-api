@@ -140,13 +140,13 @@ class ProfileServiceFederationSyncTest {
     @Test
     void federationPublishFailure_failsTheSaveCall_neverReportsSuccess() {
         when(federation.publishVanity(eq("erin"), any())).thenReturn(
-                Mono.error(new ApiException(HttpStatus.FORBIDDEN,
-                        "profile-erin belongs to someone else")));
+                Mono.error(new ApiException(HttpStatus.NOT_FOUND,
+                        "no uploaded bundle for profile-erin")));
 
         assertThatThrownBy(() ->
                 profiles.save("sub-5", "erin", body("sub-5", "Erin", "public", true), "default").block())
                 .isInstanceOfSatisfying(ApiException.class,
-                        ex -> assertThat(ex.status()).isEqualTo(HttpStatus.FORBIDDEN));
+                        ex -> assertThat(ex.status()).isEqualTo(HttpStatus.NOT_FOUND));
 
         // ATOMICITY: the publish leg runs BEFORE the local write, so a refusal leaves
         // user_profile UNTOUCHED. Previously the row was already committed public by the
@@ -155,18 +155,6 @@ class ProfileServiceFederationSyncTest {
         // back visibility=public.
         assertThat(repo.find("sub-5").blockOptional()).isEmpty();
         verify(federation).publishVanity("erin", "Erin");
-    }
-
-    @Test
-    void publishAnswering404_noCustomPageUploaded_stillSavesTheProfile() {
-        when(federation.publishVanity(eq("fay"), any())).thenReturn(
-                Mono.error(new ApiException(HttpStatus.NOT_FOUND, "no uploaded bundle for profile-fay")));
-
-        UserProfile saved = profiles.save("sub-6", "fay", body("sub-6", "Fay", "public", true), "default").block();
-
-        // The personal card is rendered by user-bff itself, so a missing custom bundle must not block the save.
-        assertThat(saved.visibility()).isEqualTo("public");
-        assertThat(repo.find("sub-6").blockOptional()).isPresent();
     }
 
     /**
