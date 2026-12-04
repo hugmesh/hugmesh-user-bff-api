@@ -30,9 +30,6 @@ public interface UserProfileR2dbcRepository extends ReactiveCrudRepository<UserP
      *  {@code user_id}, so at most one row — Mono. */
     Mono<UserProfileEntity> findByUserId(String userId);
 
-    /** The person behind a vanity label: only an opted-in profile is ever found. */
-    Mono<UserProfileEntity> findFirstByVanityUsernameAndVanitySubdomainEnabledTrue(String vanityUsername);
-
     /** The owner's profile pinned to one brand (the per-domain caller path). */
     Mono<UserProfileEntity> findByUserIdAndDomain(String userId, String domain);
 
