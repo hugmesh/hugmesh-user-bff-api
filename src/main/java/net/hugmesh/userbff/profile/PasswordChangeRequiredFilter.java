@@ -30,10 +30,10 @@ public class PasswordChangeRequiredFilter implements WebFilter, Ordered {
 
     private record Seen(boolean required, long at) {}
 
-    private final ProfileService profiles;
+    private final org.springframework.beans.factory.ObjectProvider<ProfileService> profiles;
     private final ConcurrentMap<String, Seen> cache = new ConcurrentHashMap<>();
 
-    public PasswordChangeRequiredFilter(ProfileService profiles) {
+    public PasswordChangeRequiredFilter(org.springframework.beans.factory.ObjectProvider<ProfileService> profiles) {
         this.profiles = profiles;
     }
 
@@ -51,6 +51,7 @@ public class PasswordChangeRequiredFilter implements WebFilter, Ordered {
                 return ReactiveSecurityContextHolder.getContext().map(c -> c.getAuthentication())
                         .filter(a -> a != null && a.getPrincipal() instanceof Jwt)
                         .map(a -> ProfileController.usernameOf((Jwt) a.getPrincipal()))
+                        .onErrorReturn("")
                         .defaultIfEmpty("")
                         .flatMap(u -> chain.filter(exchange).doFinally(x -> forget(u)));
             }
@@ -60,6 +61,7 @@ public class PasswordChangeRequiredFilter implements WebFilter, Ordered {
                 .map(c -> c.getAuthentication())
                 .filter(a -> a != null && a.getPrincipal() instanceof Jwt)
                 .flatMap(a -> required(ProfileController.usernameOf((Jwt) a.getPrincipal())))
+                .onErrorReturn(false)
                 .defaultIfEmpty(false)
                 .flatMap(req -> req ? deny(exchange) : chain.filter(exchange));
     }
@@ -69,7 +71,11 @@ public class PasswordChangeRequiredFilter implements WebFilter, Ordered {
         if (s != null && System.nanoTime() - s.at() < TTL_NANOS) {
             return Mono.just(s.required());
         }
-        return profiles.mustChangePassword(username).doOnNext(b -> {
+        ProfileService service = profiles.getIfAvailable();
+        if (service == null) {
+            return Mono.just(false);
+        }
+        return Mono.defer(() -> service.mustChangePassword(username)).onErrorReturn(false).doOnNext(b -> {
             if (cache.size() > 5000) {
                 cache.clear();
             }
