@@ -1875,28 +1875,6 @@
         }
       }
     },
-    "/bff/user/profile/password/required" : {
-      "get" : {
-        "tags" : [ "Profile" ],
-        "summary" : "Does this account still have to choose its own password (first sign-in after an admin created it)?",
-        "operationId" : "passwordRequired",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "object",
-                  "additionalProperties" : {
-                    "type" : "object"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/bff/user/profile/avatar/body" : {
       "get" : {
         "tags" : [ "Profile" ],

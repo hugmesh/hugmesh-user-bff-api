@@ -424,8 +424,7 @@ public class ProfileService {
         if (newPassword == null || newPassword.isBlank()) {
             return Mono.error(ApiException.badRequest("newPassword required"));
         }
-        return casdoor.changePassword(username, oldPassword, newPassword)
-                .then(Mono.defer(() -> casdoor.clearMustChangePassword(username)));
+        return casdoor.changePassword(username, oldPassword, newPassword);
     }
 
     /** Self-service email change → Casdoor IdP (the caller's own identity).
@@ -438,9 +437,6 @@ public class ProfileService {
         }
         return casdoor.changeEmail(username, newEmail);
     }
-
-    /** Whether this account still has to choose its own password (admin-created, first sign-in). */
-    public Mono<Boolean> mustChangePassword(String username) { return casdoor.mustChangePassword(username); }
 
     /** Whether the live Casdoor account write is wired (vs. the documented stub). */
     public boolean casdoorEnabled() { return casdoor.enabled(); }

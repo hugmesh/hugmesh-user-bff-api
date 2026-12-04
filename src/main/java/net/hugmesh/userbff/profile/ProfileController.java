@@ -296,12 +296,6 @@ public class ProfileController {
                 .thenReturn(ack("password-change", profiles.casdoorEnabled()));
     }
 
-    @Operation(summary = "Does this account still have to choose its own password (first sign-in after an admin created it)?")
-    @GetMapping("/password/required")
-    public Mono<Map<String, Object>> passwordRequired(@AuthenticationPrincipal Jwt jwt) {
-        return profiles.mustChangePassword(usernameOf(jwt)).map(b -> Map.<String, Object>of("required", b));
-    }
-
     @Operation(summary = "Change my Casdoor email (goes to the IdP, not the profile table).")
     @PostMapping("/email")
     public Mono<Map<String, Object>> changeEmail(@AuthenticationPrincipal Jwt jwt,
