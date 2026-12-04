@@ -2605,6 +2605,72 @@
         }
       }
     },
+    "/bff/user/card/{name}" : {
+      "get" : {
+        "tags" : [ "card-controller" ],
+        "operationId" : "forMember",
+        "parameters" : [ {
+          "name" : "name",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "text/html" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/user/card/by-host" : {
+      "get" : {
+        "tags" : [ "card-controller" ],
+        "operationId" : "byHost",
+        "parameters" : [ {
+          "name" : "X-Forwarded-Host",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Host",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "X-Forwarded-Proto",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "text/html" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/user/assistant-sso/userinfo" : {
       "get" : {
         "tags" : [ "Assistant SSO provider" ],
