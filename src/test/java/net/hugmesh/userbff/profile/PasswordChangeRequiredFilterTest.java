@@ -26,7 +26,7 @@ class PasswordChangeRequiredFilterTest {
     private static MockServerWebExchange run(String path, boolean flagged) {
         ProfileService profiles = mock(ProfileService.class);
         when(profiles.mustChangePassword("newbie")).thenReturn(Mono.just(flagged));
-        PasswordChangeRequiredFilter f = new PasswordChangeRequiredFilter(new org.springframework.beans.factory.support.StaticListableBeanFactory(java.util.Map.of("p", profiles)).getBeanProvider(ProfileService.class));
+        PasswordChangeRequiredFilter f = new PasswordChangeRequiredFilter(profiles);
         MockServerWebExchange ex = MockServerWebExchange.from(MockServerHttpRequest.get(path));
         f.filter(ex, e -> Mono.empty())
                 .contextWrite(ReactiveSecurityContextHolder.withSecurityContext(
