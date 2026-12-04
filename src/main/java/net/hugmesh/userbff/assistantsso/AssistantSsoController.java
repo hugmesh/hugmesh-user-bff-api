@@ -54,12 +54,9 @@ public class AssistantSsoController {
 
     /** The converter adds ROLE_USER to every signed-in member, so this is "any member". */
     static final Set<String> RIGHT = Set.of("ROLE_USER", "ROLE_MOD", "ROLE_ADMIN", "ROLE_SUPERADMIN");
-    /** With {@code app.assistant-sso.require-role=true}: only holders of the assistant role (and administrators). */
-    static final Set<String> RIGHT_WITH_ROLE = Set.of("ROLE_ASSISTANT", "ROLE_ADMIN", "ROLE_SUPERADMIN");
     private static final Set<String> ADMINS = Set.of("ROLE_ADMIN", "ROLE_SUPERADMIN");
 
     private final AssistantSsoTokens tokens;
-    private final boolean requireRole;
     private final boolean enabled;
     private final String clientId;
     private final String clientSecret;
@@ -69,7 +66,6 @@ public class AssistantSsoController {
 
     public AssistantSsoController(AssistantSsoTokens tokens,
                                   @Value("${app.assistant-sso.enabled:false}") boolean enabled,
-                                  @Value("${app.assistant-sso.require-role:false}") boolean requireRole,
                                   @Value("${app.assistant-sso.client-id:app-open-webui}") String clientId,
                                   @Value("${app.assistant-sso.client-secret:}") String clientSecret,
                                   @Value("${app.assistant-sso.redirect-uri:}") String redirectUri,
@@ -77,7 +73,6 @@ public class AssistantSsoController {
                                   @Value("${app.assistant-sso.internal-url:http://hugmesh-user-bff-api:8080}") String internalUrl) {
         this.tokens = tokens;
         this.enabled = enabled;
-        this.requireRole = requireRole;
         this.clientId = clientId;
         this.clientSecret = clientSecret;
         // The app's own callback: exact-match only, so a code can never be sent anywhere else.
@@ -117,11 +112,8 @@ public class AssistantSsoController {
     }
 
     private ResponseEntity<String> grant(Authentication a, String state, String challenge) {
-        Set<String> right = requireRole ? RIGHT_WITH_ROLE : RIGHT;
-        if (a.getAuthorities().stream().noneMatch(g -> right.contains(g.getAuthority()))) {
-            return page(HttpStatus.FORBIDDEN, "Not allowed", requireRole
-                    ? "Your account does not have access to the assistant. Ask an administrator to give you the assistant role."
-                    : "Your account cannot use the assistant.");
+        if (a.getAuthorities().stream().noneMatch(g -> RIGHT.contains(g.getAuthority()))) {
+            return page(HttpStatus.FORBIDDEN, "Not allowed", "Your account cannot use the assistant.");
         }
         String code = tokens.issueCode(identityOf(a), challenge, redirectUri);
         String to = UriComponentsBuilder.fromUriString(redirectUri)

@@ -355,8 +355,6 @@ app:
   # a signing key (32+ chars), the app's exact callback URL and the site's public URL every endpoint 503s.
   assistant-sso:
     enabled: "${APP_ASSISTANT_SSO_ENABLED:false}"
-    # true: only holders of ROLE_ASSISTANT (and administrators) may use the assistant; false: any signed-in member.
-    require-role: "${APP_ASSISTANT_SSO_REQUIRE_ROLE:false}"
     client-id: "${APP_ASSISTANT_SSO_CLIENT_ID:app-open-webui}"
     client-secret: "${APP_ASSISTANT_SSO_CLIENT_SECRET:}"
     signing-key: "${APP_ASSISTANT_SSO_SIGNING_KEY:}"

@@ -134,7 +134,7 @@ class BffSessionCasdoorAddressTest {
         service().changePassword(jwt.getSubject(), ProfileController.usernameOf(jwt),
                 "old-pw", "new-pw").block();
 
-        // set-password, then the first-login flag lookup (a GET, no body)
+        assertThat(recorder.bodies).hasSize(1);
         assertThat(recorder.bodies.get(0))
                 .contains("userName=alice")
                 .doesNotContain("google%3A")   // url-encoded "google:" — the composite id
