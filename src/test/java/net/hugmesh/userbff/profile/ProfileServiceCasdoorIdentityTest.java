@@ -68,10 +68,8 @@ class ProfileServiceCasdoorIdentityTest {
     void changePassword_sendsPreferredUsername_neverTheSubject() {
         service().changePassword(SUBJECT_UUID, USERNAME, "old-pw", "new-pw").block();
 
-        // set-password, then the first-login flag is looked up (and cleared if it was there)
-        assertThat(recorder.requests).hasSize(2);
+        assertThat(recorder.requests).hasSize(1);
         assertThat(recorder.requests.get(0).url().getPath()).endsWith("/api/set-password");
-        assertThat(recorder.requests.get(1).url().getPath()).endsWith("/api/get-user");
         assertThat(recorder.bodies.get(0))
                 .contains("userName=" + USERNAME)
                 .doesNotContain(SUBJECT_UUID);

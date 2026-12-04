@@ -110,50 +110,6 @@ public class CasdoorUserClient {
                 .then();
     }
 
-    /** Property an admin-created account carries until its owner picks their own password. */
-    public static final String MUST_CHANGE_PROPERTY = "must_change_password";
-
-    /** True when Casdoor holds the first-login flag for {@code username}. Dark or unreadable means false (never locks anyone out). */
-    @SuppressWarnings("unchecked")
-    public Mono<Boolean> mustChangePassword(String username) {
-        if (http == null) {
-            return Mono.just(false);
-        }
-        return http.get()
-                .uri(uri -> uri.path("/api/get-user").queryParam("id", organization + "/" + username).build())
-                .retrieve().bodyToMono(Map.class)
-                .map(r -> r.get("data") instanceof Map<?, ?> u && u.get("properties") instanceof Map<?, ?> props
-                        && props.get(MUST_CHANGE_PROPERTY) != null && !"".equals(props.get(MUST_CHANGE_PROPERTY)))
-                .onErrorReturn(false);
-    }
-
-    /** Remove the first-login flag: read the user, drop the one property, write only the properties column back. */
-    @SuppressWarnings("unchecked")
-    public Mono<Void> clearMustChangePassword(String username) {
-        if (http == null) {
-            return Mono.empty();
-        }
-        return http.get()
-                .uri(uri -> uri.path("/api/get-user").queryParam("id", organization + "/" + username).build())
-                .retrieve().bodyToMono(Map.class)
-                .flatMap(r -> {
-                    if (!(r.get("data") instanceof Map<?, ?> u) || !(u.get("properties") instanceof Map<?, ?> props)
-                            || props.get(MUST_CHANGE_PROPERTY) == null) {
-                        return Mono.<Void>empty();
-                    }
-                    Map<String, Object> kept = new LinkedHashMap<>((Map<String, Object>) props);
-                    kept.remove(MUST_CHANGE_PROPERTY);
-                    Map<String, Object> body = new LinkedHashMap<>((Map<String, Object>) u);
-                    body.put("properties", kept);
-                    return http.post()
-                            .uri(uri -> uri.path("/api/update-user").queryParam("id", organization + "/" + username)
-                                    .queryParam("columns", "properties").build())
-                            .bodyValue(body).retrieve().bodyToMono(Map.class)
-                            .flatMap(w -> requireOk("update-user", username, w))
-                            .then();
-                });
-    }
-
     /**
      * Change the caller's OWN Casdoor email. {@code username} MUST be the caller's
      * Casdoor username derived from the JWT's {@code preferred_username} claim (see
