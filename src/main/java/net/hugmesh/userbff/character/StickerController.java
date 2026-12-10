@@ -1,6 +1,9 @@
 package net.hugmesh.userbff.character;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
@@ -128,6 +131,8 @@ public class StickerController {
             + "render inside other users' forum posts); a PENDING sticker serves ONLY to its "
             + "owner (composer preview); a REJECTED sticker never serves. Any miss — unknown/"
             + "malformed slug, foreign PENDING, REJECTED, no stored pixels — is a uniform 404.")
+    @ApiResponse(responseCode = "200", description = "The stored image bytes, typed by the content type recorded at upload.",
+            content = @Content(mediaType = "image/*", schema = @Schema(type = "string", format = "binary")))
     @GetMapping("/{slug}/body")
     public Mono<ResponseEntity<byte[]>> serveBody(@AuthenticationPrincipal Jwt jwt,
                                                   @PathVariable String slug) {
