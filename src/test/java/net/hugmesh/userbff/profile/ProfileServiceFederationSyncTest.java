@@ -125,24 +125,6 @@ class ProfileServiceFederationSyncTest {
         verify(federation, never()).publishVanity(any(), any());
     }
 
-    @Test
-    void unpublishThatNeverAnswers_isCutOff_andTheSaveStillCompletes() {
-        // An unreachable federation-api (a DNS lookup that takes seconds to fail, a dropped
-        // connection) used to hold every non-public save until the far side gave up. The
-        // best-effort leg is now bounded, so the save completes inside the limit.
-        when(federation.unpublishVanity(eq("gus"))).thenReturn(Mono.never());
-
-        long start = System.nanoTime();
-        UserProfile saved = profiles.save("sub-gus", "gus", body("sub-gus", "Gus", "internal", false), "default")
-                .block(java.time.Duration.ofSeconds(10));
-        long elapsedMs = (System.nanoTime() - start) / 1_000_000;
-
-        assertThat(saved).isNotNull();
-        assertThat(repo.find("sub-gus").blockOptional()).isPresent();
-        assertThat(elapsedMs).isLessThan(ProfileService.VANITY_UNPUBLISH_TIMEOUT.toMillis() + 3_000);
-        verify(federation).unpublishVanity("gus");
-    }
-
     // ---- back-compat overload (no username threaded) never syncs ----
 
     @Test

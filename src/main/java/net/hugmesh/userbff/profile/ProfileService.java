@@ -6,8 +6,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
-
-import java.time.Duration;
 import net.hugmesh.authcore.reserved.ReservedNames;
 import net.hugmesh.commons.security.DomainRegistry;
 import net.hugmesh.commons.web.ApiException;
@@ -67,12 +65,6 @@ import net.hugmesh.userbff.web.ScreenReaderNames;
 public class ProfileService {
 
     private static final Logger log = LoggerFactory.getLogger(ProfileService.class);
-
-    /** Upper bound on the best-effort vanity UNPUBLISH leg. It runs on every non-public save,
-     *  after the local write, so an unreachable federation-api (a slow DNS failure, a dropped
-     *  connection) can delay a pronoun or timezone edit by at most this much. A timeout is
-     *  swallowed like any other unpublish failure; the fragment converges on the next sync. */
-    static final Duration VANITY_UNPUBLISH_TIMEOUT = Duration.ofSeconds(2);
 
     private final UserProfileRepository repo;
     private final CasdoorUserClient casdoor;
@@ -317,7 +309,6 @@ public class ProfileService {
             return Mono.empty();
         }
         return federation.unpublishVanity(normalizedUsername)
-                .timeout(VANITY_UNPUBLISH_TIMEOUT)
                 .onErrorResume(e -> {
                     log.warn("[vanity] best-effort unpublish sync failed for {}: {}",
                             normalizedUsername, e.toString());
