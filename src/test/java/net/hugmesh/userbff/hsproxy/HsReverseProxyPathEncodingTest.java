@@ -122,4 +122,23 @@ class HsReverseProxyPathEncodingTest {
         assertThat(lastUpstreamUri.get())
                 .isEqualTo("/_matrix/client/v3/rooms/!r:localhost/messages?dir=b&from=t1_2%2B3&limit=50");
     }
+
+    @Test
+    void rawBracketsInTheQueryAreEncodedSoTheUriBuilderAcceptsThem() {
+        // Mastodon array parameters arrive as relationships?id[]=1&id[]=2 (a raw bracket).
+        String q = HsReverseProxy.encodeQueryBrackets("id[]=1&id[]=2&limit=5");
+        assertThat(q).isEqualTo("id%5B%5D=1&id%5B%5D=2&limit=5");
+        // the builder the proxy uses must accept it (it threw on the raw form)
+        assertThat(org.springframework.web.util.UriComponentsBuilder.fromPath("/api/v1/accounts/relationships")
+                .query(q).build(true).toUri().toString())
+                .isEqualTo("/api/v1/accounts/relationships?id%5B%5D=1&id%5B%5D=2&limit=5");
+    }
+
+    @Test
+    void aQueryWithoutBracketsIsReturnedUntouched() {
+        assertThat(HsReverseProxy.encodeQueryBrackets("dir=b&from=t1_2%2B3&limit=50"))
+                .isEqualTo("dir=b&from=t1_2%2B3&limit=50");
+        assertThat(HsReverseProxy.encodeQueryBrackets(null)).isNull();
+        assertThat(HsReverseProxy.encodeQueryBrackets("")).isEmpty();
+    }
 }
