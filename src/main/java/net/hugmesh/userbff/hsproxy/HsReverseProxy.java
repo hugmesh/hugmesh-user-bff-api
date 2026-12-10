@@ -118,28 +118,13 @@ public class HsReverseProxy {
         return Mono.defer(() -> guardedForward(exchange, upstreamPath, loadToken, remint));
     }
 
-    /**
-     * Percent-encodes the {@code [} and {@code ]} of a RAW query string. Browsers and the
-     * Mastodon API send array parameters unencoded ({@code relationships?id[]=1&id[]=2}), and
-     * {@code UriComponentsBuilder.build(true)} validates its input as already-encoded, so a raw
-     * bracket made it throw {@code IllegalArgumentException: Invalid character '[' for QUERY_PARAM}
-     * and every such call answered 500. {@code %5B}/{@code %5D} decode to the same parameter name
-     * upstream. Nothing else is touched: the query is otherwise forwarded verbatim.
-     */
-    static String encodeQueryBrackets(String rawQuery) {
-        if (rawQuery == null || (rawQuery.indexOf('[') < 0 && rawQuery.indexOf(']') < 0)) {
-            return rawQuery;
-        }
-        return rawQuery.replace("[", "%5B").replace("]", "%5D");
-    }
-
     /** The deferred body of {@link #forward}: the SSRF guard, then the token load and relay. */
     private Mono<Void> guardedForward(ServerWebExchange exchange, String upstreamPath,
                                       Mono<String> loadToken, Mono<String> remint) {
         requireSafePath(upstreamPath);
 
         ServerHttpRequest req = exchange.getRequest();
-        String query = encodeQueryBrackets(req.getURI().getRawQuery());
+        String query = req.getURI().getRawQuery();
         // Build a path-ONLY relative URI: UriComponentsBuilder.fromPath() never parses
         // an authority, so even a path that somehow slipped the guard cannot set a host.
         // The request path value + raw query are already URL-encoded → build(true).
