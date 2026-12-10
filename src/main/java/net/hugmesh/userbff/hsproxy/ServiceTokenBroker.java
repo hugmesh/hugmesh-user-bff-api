@@ -311,7 +311,11 @@ public class ServiceTokenBroker {
 
     /** What a Mastodon web sign-in produced: the cookies to hand the browser (raw {@code Set-Cookie}
      *  values, one per cookie name) and the same-origin path Mastodon wants the browser to continue to. */
-    public record MastodonWebSignIn(java.util.List<String> setCookies, String redirectPath) { }
+    public record MastodonWebSignIn(java.util.List<String> setCookies, String redirectPath) {
+        public MastodonWebSignIn {
+            setCookies = java.util.List.copyOf(setCookies);
+        }
+    }
 
     private static final java.util.regex.Pattern CSRF_FIELD = java.util.regex.Pattern.compile(
             "name=\"authenticity_token\"\\s+value=\"([^\"]+)\"");
@@ -351,36 +355,44 @@ public class ServiceTokenBroker {
                 .headers(h -> h.set(org.springframework.http.HttpHeaders.COOKIE, cookieHeader(cookieValues)))
                 .exchangeToMono(r -> r.bodyToMono(String.class).defaultIfEmpty("")
                         .map(body -> new Raw(r.statusCode().value(), r.headers().asHttpHeaders(), body)))
-                .flatMap(page -> {
-                    remember(page, cookieValues, setCookies);
-                    java.util.regex.Matcher m = CSRF_FIELD.matcher(page.body());
-                    if (page.status() != 200 || !m.find()) {
-                        return Mono.<MastodonWebSignIn>error(new ResponseStatusException(HttpStatus.BAD_GATEWAY,
-                                "mastodon sign-in page unavailable"));
-                    }
-                    org.springframework.util.LinkedMultiValueMap<String, String> form =
-                            new org.springframework.util.LinkedMultiValueMap<>();
-                    form.add("authenticity_token", m.group(1));
-                    form.add("user[email]", email);
-                    form.add("user[password]", svcPassword);
-                    return mastodon.post().uri("/auth/sign_in")
-                            .headers(h -> h.set(org.springframework.http.HttpHeaders.COOKIE, cookieHeader(cookieValues)))
-                            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                            .body(org.springframework.web.reactive.function.BodyInserters.fromFormData(form))
-                            .exchangeToMono(r -> r.bodyToMono(String.class).defaultIfEmpty("")
-                                    .map(body -> new Raw(r.statusCode().value(), r.headers().asHttpHeaders(), body)))
-                            .map(done -> {
-                                remember(done, cookieValues, setCookies);
-                                if (done.status() / 100 != 3) {
-                                    // Devise answers 200 (the form again) for a wrong password or an unknown email.
-                                    throw new ResponseStatusException(HttpStatus.CONFLICT,
-                                            "no Mastodon account to sign in to yet");
-                                }
-                                return new MastodonWebSignIn(
-                                        java.util.List.copyOf(setCookies.values()),
-                                        sameOriginPath(done.headers().getFirst(org.springframework.http.HttpHeaders.LOCATION)));
-                            });
-                });
+                .flatMap(page -> postMastodonSignIn(page, email, cookieValues, setCookies));
+    }
+
+    /** Submit the sign-in form read from {@code page}, carrying the cookie jar forward. */
+    private Mono<MastodonWebSignIn> postMastodonSignIn(Raw page, String email,
+                                                       java.util.Map<String, String> cookieValues,
+                                                       java.util.Map<String, String> setCookies) {
+        remember(page, cookieValues, setCookies);
+        java.util.regex.Matcher m = CSRF_FIELD.matcher(page.body());
+        if (page.status() != 200 || !m.find()) {
+            return Mono.error(new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "mastodon sign-in page unavailable"));
+        }
+        org.springframework.util.LinkedMultiValueMap<String, String> form =
+                new org.springframework.util.LinkedMultiValueMap<>();
+        form.add("authenticity_token", m.group(1));
+        form.add("user[email]", email);
+        form.add("user[password]", svcPassword);
+        return mastodon.post().uri("/auth/sign_in")
+                .headers(h -> h.set(org.springframework.http.HttpHeaders.COOKIE, cookieHeader(cookieValues)))
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(org.springframework.web.reactive.function.BodyInserters.fromFormData(form))
+                .exchangeToMono(r -> r.bodyToMono(String.class).defaultIfEmpty("")
+                        .map(body -> new Raw(r.statusCode().value(), r.headers().asHttpHeaders(), body)))
+                .map(done -> signedIn(done, cookieValues, setCookies));
+    }
+
+    /** Mastodon's answer to the sign-in form: a redirect means signed in; anything else is a refusal. */
+    private MastodonWebSignIn signedIn(Raw done, java.util.Map<String, String> cookieValues,
+                                       java.util.Map<String, String> setCookies) {
+        remember(done, cookieValues, setCookies);
+        if (done.status() / 100 != 3) {
+            // Devise answers 200 (the form again) for a wrong password or an unknown email.
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "no Mastodon account to sign in to yet");
+        }
+        return new MastodonWebSignIn(
+                java.util.List.copyOf(setCookies.values()),
+                sameOriginPath(done.headers().getFirst(org.springframework.http.HttpHeaders.LOCATION)));
     }
 
     private record Raw(int status, org.springframework.http.HttpHeaders headers, String body) { }
