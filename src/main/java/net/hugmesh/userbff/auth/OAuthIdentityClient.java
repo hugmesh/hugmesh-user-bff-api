@@ -57,23 +57,20 @@ public class OAuthIdentityClient {
                 .retrieve()
                 .bodyToMono(JSON)
                 .timeout(TIMEOUT)
-                .flatMap(token -> userinfo(provider, client, token))
+                .flatMap(token -> {
+                    Object access = token.get("access_token");
+                    if (access == null || access.toString().isBlank()) {
+                        return Mono.error(new IllegalStateException(
+                                provider.id() + " returned no access token"));
+                    }
+                    return http.get().uri(client.userinfo(provider))
+                            .headers(h -> h.setBearerAuth(access.toString()))
+                            .accept(MediaType.APPLICATION_JSON)
+                            .retrieve()
+                            .bodyToMono(JSON)
+                            .timeout(TIMEOUT);
+                })
                 .map(info -> parse(provider, info));
-    }
-
-    /** Read the provider's userinfo with the access token from its token answer. */
-    private Mono<Map<String, Object>> userinfo(OAuthProvider provider, OAuthSettings.Client client,
-                                               Map<String, Object> token) {
-        Object access = token.get("access_token");
-        if (access == null || access.toString().isBlank()) {
-            return Mono.error(new IllegalStateException(provider.id() + " returned no access token"));
-        }
-        return http.get().uri(client.userinfo(provider))
-                .headers(h -> h.setBearerAuth(access.toString()))
-                .accept(MediaType.APPLICATION_JSON)
-                .retrieve()
-                .bodyToMono(JSON)
-                .timeout(TIMEOUT);
     }
 
     /** The provider's userinfo body -> an {@link Identity}; unverified emails are dropped. */

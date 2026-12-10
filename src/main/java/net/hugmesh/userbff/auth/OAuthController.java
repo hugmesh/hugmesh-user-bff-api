@@ -167,24 +167,18 @@ public class OAuthController {
         Pkce pkce = Pkce.generate();
         return casdoorLogin.loginWithProvider(p.casdoorProvider(), code, s.state(),
                         pkce.challenge(), redirectUri, callbackUrl(host, p))
-                .flatMap(result -> afterProviderLogin(result, pkce, p, host, exchange));
-    }
-
-    /** What a Casdoor provider-login answer means for the browser. */
-    private Mono<ResponseEntity<Void>> afterProviderLogin(CasdoorLoginClient.CasdoorLoginResult result,
-                                                          Pkce pkce, OAuthProvider p, String host,
-                                                          ServerWebExchange exchange) {
-        return switch (result.kind()) {
-            case CODE -> completion.complete(result.code(), pkce.verifier(), redirectUri, exchange)
-                    .map(done -> redirect(HOME, true));
-            // The provider code is spent and Casdoor's MFA follow-up is bound to its
-            // own session, which this server-side call does not hold: send the person
-            // to the password form, which runs MFA, instead of a half-signed-in state.
-            case MFA_REQUIRED -> Mono.just(fail("mfa", true));
-            case ERROR -> Mono.just(result.unknownAccount()
-                    ? toProvider(p, OAuthStateCodec.Phase.SIGNUP, host)
-                    : fail("failed", true));
-        };
+                .flatMap(result -> switch (result.kind()) {
+                    case CODE -> completion.complete(result.code(), pkce.verifier(), redirectUri,
+                                    exchange)
+                            .map(done -> redirect(HOME, true));
+                    // The provider code is spent and Casdoor's MFA follow-up is bound to its
+                    // own session, which this server-side call does not hold: send the person
+                    // to the password form, which runs MFA, instead of a half-signed-in state.
+                    case MFA_REQUIRED -> Mono.just(fail("mfa", true));
+                    case ERROR -> Mono.just(result.unknownAccount()
+                            ? toProvider(p, OAuthStateCodec.Phase.SIGNUP, host)
+                            : fail("failed", true));
+                });
     }
 
     /** SIGNUP: learn who this is, check the invite, create the linked account, then sign in. */
@@ -194,42 +188,18 @@ public class OAuthController {
             return Mono.just(fail("unavailable", true));
         }
         return identity.identify(p, client.get(), code, callbackUrl(host, p))
-                .flatMap(who -> signUpAs(p, who, host));
-    }
-
-    /** SIGNUP once the provider said who this is: refuse an unusable identity, else check the invite. */
-    private Mono<ResponseEntity<Void>> signUpAs(OAuthProvider p, OAuthIdentityClient.Identity who, String host) {
-        if (who.id() == null || who.id().isBlank()) {
-            return Mono.just(fail("failed", true));
-        }
-        if (!who.hasVerifiedEmail() && p == OAuthProvider.GOOGLE) {
-            return Mono.just(fail("unverified", true));
-        }
-        return findInvite(p, who)
-                .flatMap(found -> found.invite().invited()
-                        ? account(p, who, found, host)
-                        : Mono.just(fail("not_invited", true)));
-    }
-
-    /**
-     * Create, link or accept the account {@code username} for {@code who}: true when the
-     * person may sign in to it, false when it already belongs to someone else.
-     */
-    private Mono<Boolean> claimAccount(Optional<String> link, String username, String field,
-                                       OAuthIdentityClient.Identity who, boolean named) {
-        if (link.isEmpty()) {
-            return casdoorUsers.addLinkedUser(username, who.username(), who.email(),
-                    field, who.id()).thenReturn(true);
-        }
-        String have = link.get();
-        if (have.equals(who.id())) {
-            return Mono.just(true);
-        }
-        if (named && have.isBlank()) {
-            return casdoorUsers.linkExistingUser(username, field, who.id())
-                    .thenReturn(true);
-        }
-        return Mono.just(false);
+                .flatMap(who -> {
+                    if (who.id() == null || who.id().isBlank()) {
+                        return Mono.just(fail("failed", true));
+                    }
+                    if (!who.hasVerifiedEmail() && p == OAuthProvider.GOOGLE) {
+                        return Mono.just(fail("unverified", true));
+                    }
+                    return findInvite(p, who)
+                            .flatMap(found -> found.invite().invited()
+                                    ? account(p, who, found, host)
+                                    : Mono.just(fail("not_invited", true)));
+                });
     }
 
     /**
@@ -297,7 +267,21 @@ public class OAuthController {
         }
         String field = p.casdoorUserField();
         return casdoorUsers.linkOf(username, field)
-                .flatMap(link -> claimAccount(link, username, field, who, named))
+                .flatMap(link -> {
+                    if (link.isEmpty()) {
+                        return casdoorUsers.addLinkedUser(username, who.username(), who.email(),
+                                field, who.id()).thenReturn(true);
+                    }
+                    String have = link.get();
+                    if (have.equals(who.id())) {
+                        return Mono.just(true);
+                    }
+                    if (named && have.isBlank()) {
+                        return casdoorUsers.linkExistingUser(username, field, who.id())
+                                .thenReturn(true);
+                    }
+                    return Mono.just(false);
+                })
                 .map(ok -> ok ? toProvider(p, OAuthStateCodec.Phase.SIGNIN, host)
                         : fail("taken", true))
                 .onErrorResume(e -> Mono.just(fail(

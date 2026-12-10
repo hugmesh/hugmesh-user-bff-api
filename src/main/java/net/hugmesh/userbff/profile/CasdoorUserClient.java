@@ -136,26 +136,22 @@ public class CasdoorUserClient {
         return http.get()
                 .uri(uri -> uri.path("/api/get-user").queryParam("id", organization + "/" + username).build())
                 .retrieve().bodyToMono(Map.class)
-                .flatMap(r -> dropMustChangeProperty(username, r));
-    }
-
-    /** Write back {@code username}'s properties without the first-login flag; nothing when it is not set. */
-    @SuppressWarnings("unchecked")
-    private Mono<Void> dropMustChangeProperty(String username, Map<?, ?> r) {
-        if (!(r.get("data") instanceof Map<?, ?> u) || !(u.get("properties") instanceof Map<?, ?> props)
-                || props.get(MUST_CHANGE_PROPERTY) == null) {
-            return Mono.empty();
-        }
-        Map<String, Object> kept = new LinkedHashMap<>((Map<String, Object>) props);
-        kept.remove(MUST_CHANGE_PROPERTY);
-        Map<String, Object> body = new LinkedHashMap<>((Map<String, Object>) u);
-        body.put("properties", kept);
-        return http.post()
-                .uri(uri -> uri.path("/api/update-user").queryParam("id", organization + "/" + username)
-                        .queryParam("columns", "properties").build())
-                .bodyValue(body).retrieve().bodyToMono(Map.class)
-                .flatMap(w -> requireOk("update-user", username, w))
-                .then();
+                .flatMap(r -> {
+                    if (!(r.get("data") instanceof Map<?, ?> u) || !(u.get("properties") instanceof Map<?, ?> props)
+                            || props.get(MUST_CHANGE_PROPERTY) == null) {
+                        return Mono.<Void>empty();
+                    }
+                    Map<String, Object> kept = new LinkedHashMap<>((Map<String, Object>) props);
+                    kept.remove(MUST_CHANGE_PROPERTY);
+                    Map<String, Object> body = new LinkedHashMap<>((Map<String, Object>) u);
+                    body.put("properties", kept);
+                    return http.post()
+                            .uri(uri -> uri.path("/api/update-user").queryParam("id", organization + "/" + username)
+                                    .queryParam("columns", "properties").build())
+                            .bodyValue(body).retrieve().bodyToMono(Map.class)
+                            .flatMap(w -> requireOk("update-user", username, w))
+                            .then();
+                });
     }
 
     /**
