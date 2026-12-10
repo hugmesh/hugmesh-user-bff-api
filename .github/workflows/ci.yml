@@ -1,0 +1,139 @@
+# GitHub-side TEST workflow: the full Maven `verify` (tests, Checkstyle, PMD, SpotBugs) on every
+# pull request, with the generator contract check ARMED.
+#
+# WHY THIS FILE EXISTS. Until it landed, the only GitHub workflow here was release.yml, whose
+# image build runs `package -DskipTests`. Nothing ran the suite or the analysers on GitHub, so
+# main stopped passing `verify` on 2026-11-18 (seven Checkstyle violations, and a SpotBugs
+# finding hidden behind them) and nobody saw it for three weeks. Two RawApiDenyOwnerScopedIdorTest
+# cases timed out on main over the same stretch.
+#
+# TRIGGERS. pull_request, so a PR that breaks the suite or an analyser is red before it merges.
+# A daily schedule, because CasdoorRegistrationContractTest compares this repo with the
+# generator's casdoor init Job, which changes on the generator's own main. workflow_dispatch
+# for a manual re-check.
+#
+# RUNNER. GitHub-hosted `ubuntu-latest`, written literally. This workflow runs on pull_request,
+# and a pull request must never reach the operator's self-hosted runner (release.yml has no
+# pull_request trigger for that reason). Hosted runners have Docker, which the Testcontainers
+# tests need.
+#
+# THE GENERATOR CHECK. CasdoorRegistrationContractTest re-derives its pinned Casdoor values from
+# the generator's specs/cluster/manifests/casdoor/init-job.yaml when HUGMESH_GENERATOR_DIR is
+# set, and silently does nothing when it is not. The generator is checked out (sparse, that one
+# directory) at main, and a preflight asserts the file is there, so a failed checkout cannot
+# turn into a green run that checked nothing.
+#
+# CREDENTIAL. The net.hugmesh libraries (hugmesh-parent, -build-config, -commons, -auth-core)
+# resolve from GitHub Packages through .github/maven-ci-settings.xml, the file release.yml's
+# image build uses. maven.pkg.github.com needs a token even to read, and the automatic
+# GITHUB_TOKEN cannot read another repository's package, so the build needs PACKAGES_READ_TOKEN.
+# It reaches pushes, schedules and same-repository pull requests, not a fork's pull request;
+# without it the job fails by name.
+#
+# scripts/test-ci-workflow.py pins the parts of this file that keep the checks real. It runs
+# first, so a change that disarms them fails in seconds instead of passing a blind build.
+name: CI
+
+on:
+  pull_request:
+  schedule:
+    # 06:23 UTC daily. Off the hour, where scheduled runs queue behind everyone else's.
+    - cron: '23 6 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (verify, generator contract armed)
+    # GitHub-hosted, never self-hosted: this job runs on pull_request (see RUNNER above).
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HUGMESH_GENERATOR_DIR: ${{ github.workspace }}/.contract-sibling/hugmesh-generator
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # Stdlib only, no network, well under a second.
+      - name: Pin this workflow (the checks must stay armed)
+        run: python3 scripts/test-ci-workflow.py
+
+      - name: Require the package read token (say WHY, never fall back)
+        env:
+          UPSTREAM_PACKAGES_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${UPSTREAM_PACKAGES_TOKEN}" ]; then
+            echo "::error::PACKAGES_READ_TOKEN did not reach this run (a pull request from a fork, or the secret is unset). The net.hugmesh libraries cannot be resolved without it, so the suite cannot run. The repo-root settings.xml is NOT a fall-back: it points at the retired GitLab registry."
+            exit 1
+          fi
+
+      - name: Check out hugmesh-generator at main (casdoor init Job)
+        id: generator
+        uses: actions/checkout@v4
+        with:
+          repository: hugmesh/hugmesh-generator
+          ref: main
+          path: .contract-sibling/hugmesh-generator
+          fetch-depth: 1
+          sparse-checkout: specs/cluster/manifests/casdoor
+          persist-credentials: false
+
+      # A FAILED CHECKOUT MUST NOT LOOK LIKE A PASS: the contract test does nothing without
+      # its source file, so assert the file by name before Maven starts.
+      - name: Preflight, generator source present
+        env:
+          GENERATOR_SHA: ${{ steps.generator.outputs.commit }}
+        run: |
+          set -euo pipefail
+          f="${HUGMESH_GENERATOR_DIR}/specs/cluster/manifests/casdoor/init-job.yaml"
+          test -f "${f}" || { echo "::error::GENERATOR SOURCE MISSING: ${f}. CasdoorRegistrationContractTest would check nothing and this job would be green while blind."; exit 1; }
+          {
+            echo '## Contract source'
+            echo
+            echo "- hugmesh-generator main @ \`${GENERATOR_SHA}\` (specs/cluster/manifests/casdoor)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up JDK 25 (matches the Dockerfile's eclipse-temurin:25)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # `verify`, not `test`: Checkstyle, PMD and SpotBugs are bound after the tests, and they
+      # are exactly what went unnoticed before this workflow existed.
+      - name: Build + test (verify, generator contract armed)
+        env:
+          UPSTREAM_PACKAGES_ACTOR: ${{ secrets.PACKAGES_READ_ACTOR || github.actor }}
+          UPSTREAM_PACKAGES_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+          TESTCONTAINERS_RYUK_DISABLED: "true"
+          MAVEN_OPTS: "-Dapi.version=1.43"
+        run: |
+          set -euo pipefail
+          ./mvnw -B -s .github/maven-ci-settings.xml clean verify \
+            -Dhugmesh.generator.dir="${HUGMESH_GENERATOR_DIR}"
+
+      # A test that regenerates a COMMITTED artefact passes by rewriting it; in a throwaway
+      # workspace nobody sees the diff. A clean tree after the build is the invariant.
+      - name: The build rewrote no committed file
+        run: |
+          git diff --exit-code \
+            || { echo "::error::BUILD REWROTE A COMMITTED FILE (see the diff above): a test regenerated a checked-in artefact instead of asserting it."; exit 1; }
+
+      - name: Upload the surefire reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 7
