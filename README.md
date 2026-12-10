@@ -961,7 +961,7 @@ the only authority source.
 
 This service adopts the org's shared Maven artifacts. Three moves remove duplication:
 
-1. **Parent POM →** `net.hugmesh:hugmesh-parent:2.10.0-beta.3` (itself a child of
+1. **Parent POM →** `net.hugmesh:hugmesh-parent:2.9.0-beta.1` (itself a child of
    `spring-boot-starter-parent:4.0.7`, so the whole Spring Boot dependency/plugin
    management comes along). The parent consolidates the reactive-BFF
    `<dependencies>` (webflux/actuator/security/oauth2-resource-server/validation,
@@ -1424,7 +1424,7 @@ See `git log --oneline -40` for the full recent history.
   call site. Together they closed a cross-user account-takeover class. See *Native-login
   session bridge* and *Canonical homeserver-identity resolution* above, and PRs
   #115/#116/#117/#118/#120/#123/#124.
-- ✅ **Org artifact adoption:** `hugmesh-parent:2.10.0-beta.3` + `hugmesh-commons` (shared
+- ✅ **Org artifact adoption:** `hugmesh-parent:2.9.0-beta.1` + `hugmesh-commons` (shared
   security/tenancy/web) + `hugmesh-auth-core:2.6.0-beta.1`; GitLab CI with the shared
   OWASP pentest harness, plus a GitHub release workflow to GHCR (main and `v*` tags).
 - ✅ **mTLS both directions** (server-side client-auth + client-cert presentation on
