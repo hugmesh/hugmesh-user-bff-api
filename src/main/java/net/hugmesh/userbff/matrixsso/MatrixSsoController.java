@@ -1,6 +1,9 @@
 package net.hugmesh.userbff.matrixsso;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import net.hugmesh.userbff.auth.CanonicalIdentityResolver;
 import net.hugmesh.userbff.hsproxy.ServiceTokenBroker;
@@ -92,6 +95,8 @@ public class MatrixSsoController {
     }
 
     @Operation(summary = "Authorize endpoint for the homeserver's single sign-on (browser). Needs the site session and the Matrix external-client right.")
+    @ApiResponse(responseCode = "200", description = "An HTML page when sign-in cannot go on; a successful sign-in answers 302 to the app.",
+            content = @Content(mediaType = "text/html", schema = @Schema(type = "string")))
     @GetMapping("/authorize")
     public Mono<ResponseEntity<String>> authorize(@RequestParam(name = "client_id", required = false) String cid,
                                                   @RequestParam(name = "redirect_uri", required = false) String ru,

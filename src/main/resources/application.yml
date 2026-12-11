@@ -472,6 +472,11 @@ springdoc:
   # Restrict the component scan to this BFF's own controllers so the spec stays the
   # user-BFF surface only (no stray springframework/actuator paths leak in).
   packages-to-scan: net.hugmesh.userbff
+  # A handler with no `produces` is otherwise described as answering `*/*`, which
+  # ng-openapi-gen turns into `responseType: 'blob'`: the user-ui client then gets a
+  # Blob where it expects parsed JSON (hugmesh-user-bff-api#29). Handlers that really
+  # answer something else (HTML, an event stream, a file) declare their own `produces`.
+  default-produces-media-type: application/json
 
 management:
   endpoints:

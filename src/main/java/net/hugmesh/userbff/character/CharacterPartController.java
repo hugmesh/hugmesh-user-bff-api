@@ -1,6 +1,9 @@
 package net.hugmesh.userbff.character;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -89,6 +92,8 @@ public class CharacterPartController {
 
     @Operation(summary = "Serve MY stored, SANITIZED part SVG as a hardened image "
             + "(image/svg+xml + locked-down CSP). A part that is not mine is a 404. Owner = JWT subject.")
+    @ApiResponse(responseCode = "200", description = "The sanitized SVG.",
+            content = @Content(mediaType = "image/svg+xml", schema = @Schema(type = "string")))
     @GetMapping("/{id}/svg")
     public Mono<ResponseEntity<String>> serveSvg(@AuthenticationPrincipal Jwt jwt,
                                                  @PathVariable String id) {
