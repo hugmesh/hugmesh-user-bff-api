@@ -208,4 +208,36 @@ class CasdoorUserClientTest {
         assertThat(CasdoorUserClient.isAlreadyExists("does not exist")).isFalse();
         assertThat(CasdoorUserClient.isAlreadyExists(null)).isFalse();
     }
+
+    @Test
+    void mustChange_isTrueFromCasdoorsOwnFlag_evenWhenAUserClearedTheProperty() {
+        Recorder rec = new Recorder();
+        rec.responseJson = "{\"status\":\"ok\",\"data\":{\"name\":\"newbie\",\"needUpdatePassword\":true,\"properties\":{}}}";
+        assertThat(live(rec).mustChangePassword("newbie").block()).isTrue();
+    }
+
+    @Test
+    void mustChange_isStillTrueFromTheLegacyProperty() {
+        Recorder rec = new Recorder();
+        rec.responseJson = "{\"status\":\"ok\",\"data\":{\"name\":\"newbie\",\"properties\":{\"must_change_password\":\"1\"}}}";
+        assertThat(live(rec).mustChangePassword("newbie").block()).isTrue();
+    }
+
+    @Test
+    void mustChange_isFalseWithNeitherFlag() {
+        Recorder rec = new Recorder();
+        rec.responseJson = "{\"status\":\"ok\",\"data\":{\"name\":\"newbie\",\"needUpdatePassword\":false,\"properties\":{}}}";
+        assertThat(live(rec).mustChangePassword("newbie").block()).isFalse();
+    }
+
+    @Test
+    void clear_dropsBothFlags_andWritesBothColumns() {
+        Recorder rec = new Recorder();
+        rec.responseJson = "{\"status\":\"ok\",\"data\":{\"name\":\"newbie\",\"needUpdatePassword\":true,\"properties\":{\"must_change_password\":\"1\",\"keep\":\"x\"}}}";
+        live(rec).clearMustChangePassword("newbie").block();
+        ClientRequest write = rec.requests.stream().filter(r -> r.url().getPath().endsWith("/api/update-user")).findFirst().orElseThrow();
+        assertThat(write.url().getQuery()).contains("columns=properties,need_update_password");
+        String body = rec.bodies.get(rec.requests.indexOf(write));
+        assertThat(body).contains("\"needUpdatePassword\":false").contains("\"keep\":\"x\"").doesNotContain("must_change_password");
+    }
 }
