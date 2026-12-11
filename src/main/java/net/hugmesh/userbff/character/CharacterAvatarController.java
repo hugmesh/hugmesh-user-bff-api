@@ -1,9 +1,6 @@
 package net.hugmesh.userbff.character;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -98,8 +95,6 @@ public class CharacterAvatarController {
             + "the owner and by other users in the same brand (a VN sprite has to render inside "
             + "their posts); any miss — malformed/unknown handle, cross-brand caller, no stored "
             + "pixels, non-raster stored type — is a uniform 404.")
-    @ApiResponse(responseCode = "200", description = "The stored image bytes, typed by the content type recorded at upload.",
-            content = @Content(mediaType = "image/*", schema = @Schema(type = "string", format = "binary")))
     @GetMapping("/{ref}/body")
     public Mono<ResponseEntity<byte[]>> serveBody(@AuthenticationPrincipal Jwt jwt,
                                                   @PathVariable String ref) {

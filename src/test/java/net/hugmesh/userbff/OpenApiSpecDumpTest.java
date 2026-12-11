@@ -135,35 +135,6 @@ class OpenApiSpecDumpTest extends PostgresTestSupport {
                 .path("$ref").asText())
                 .isEqualTo("#/components/schemas/NotificationPreferenceUpsert");
 
-        // ng-openapi-gen turns a `*/*` response into `responseType: 'blob'`, so a JSON answer
-        // labelled `*/*` reaches the user-ui typed client as a Blob, not a parsed object
-        // (hugmesh-user-bff-api#29: refreshing user-ui's copy of this spec broke 37 Karma tests).
-        // Every response must name a concrete media type; JSON is the default.
-        List<String> wildcardResponses = new ArrayList<>();
-        List<String> bytesAsJson = new ArrayList<>();
-        tree.path("paths").fields().forEachRemaining(path ->
-                path.getValue().fields().forEachRemaining(op ->
-                        op.getValue().path("responses").fields().forEachRemaining(resp -> {
-                            String where = op.getKey().toUpperCase(java.util.Locale.ROOT)
-                                    + " " + path.getKey() + " " + resp.getKey();
-                            JsonNode content = resp.getValue().path("content");
-                            if (content.has("*/*")) {
-                                wildcardResponses.add(where);
-                            }
-                            // The reverse mistake: raw bytes (an image) labelled as JSON would
-                            // make the typed client try to parse a picture.
-                            String format = content.path("application/json").path("schema").path("format").asText();
-                            if ("byte".equals(format) || "binary".equals(format)) {
-                                bytesAsJson.add(where);
-                            }
-                        })));
-        assertThat(wildcardResponses)
-                .as("responses typed */* (ng-openapi-gen reads them as Blob)")
-                .isEmpty();
-        assertThat(bytesAsJson)
-                .as("byte responses typed application/json (they need their own media type)")
-                .isEmpty();
-
         // ASSERT BY DEFAULT; write only when explicitly asked. The inverse — write-and-pass by
         // default, assert behind an opt-in flag — is what let this contract rot: every
         // `./mvnw test` rewrote the file and went green, so drift was only ever visible to

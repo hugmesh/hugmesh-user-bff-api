@@ -1,9 +1,6 @@
 package net.hugmesh.userbff.profile;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -120,8 +117,6 @@ public class ProfileController {
     @Operation(summary = "Serve MY profile picture bytes. Returns the stored image with the "
             + "sniffed content type recorded at upload; 404 when I have no stored picture. "
             + "Owner = JWT subject.")
-    @ApiResponse(responseCode = "200", description = "The stored image bytes, typed by the content type recorded at upload.",
-            content = @Content(mediaType = "image/*", schema = @Schema(type = "string", format = "binary")))
     @GetMapping("/avatar/body")
     public Mono<ResponseEntity<byte[]>> serveAvatar(@AuthenticationPrincipal Jwt jwt) {
         return profiles.findAvatarBody(jwt.getSubject(), principalDomain.forScope(jwt))
