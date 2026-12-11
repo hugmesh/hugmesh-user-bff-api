@@ -122,9 +122,8 @@ public class CasdoorUserClient {
         return http.get()
                 .uri(uri -> uri.path("/api/get-user").queryParam("id", organization + "/" + username).build())
                 .retrieve().bodyToMono(Map.class)
-                .map(r -> r.get("data") instanceof Map<?, ?> u && (Boolean.TRUE.equals(u.get("needUpdatePassword"))
-                        || u.get("properties") instanceof Map<?, ?> props
-                        && props.get(MUST_CHANGE_PROPERTY) != null && !"".equals(props.get(MUST_CHANGE_PROPERTY))))
+                .map(r -> r.get("data") instanceof Map<?, ?> u && u.get("properties") instanceof Map<?, ?> props
+                        && props.get(MUST_CHANGE_PROPERTY) != null && !"".equals(props.get(MUST_CHANGE_PROPERTY)))
                 .onErrorReturn(false);
     }
 
@@ -143,26 +142,17 @@ public class CasdoorUserClient {
     /** Write back {@code username}'s properties without the first-login flag; nothing when it is not set. */
     @SuppressWarnings("unchecked")
     private Mono<Void> dropMustChangeProperty(String username, Map<?, ?> r) {
-        if (!(r.get("data") instanceof Map<?, ?> u)) {
+        if (!(r.get("data") instanceof Map<?, ?> u) || !(u.get("properties") instanceof Map<?, ?> props)
+                || props.get(MUST_CHANGE_PROPERTY) == null) {
             return Mono.empty();
         }
-        boolean hasProp = u.get("properties") instanceof Map<?, ?> p && p.get(MUST_CHANGE_PROPERTY) != null;
-        boolean hasNative = Boolean.TRUE.equals(u.get("needUpdatePassword"));
-        if (!hasProp && !hasNative) {
-            return Mono.empty();
-        }
-        // A user can write their OWN properties in Casdoor (generator#848 / games#59), so the
-        // authoritative flag is Casdoor's needUpdatePassword, which the server will not let a user
-        // clear. Both are cleared here, by this service's own admin credential.
-        Map<String, Object> kept = u.get("properties") instanceof Map<?, ?> p
-                ? new LinkedHashMap<>((Map<String, Object>) p) : new LinkedHashMap<>();
+        Map<String, Object> kept = new LinkedHashMap<>((Map<String, Object>) props);
         kept.remove(MUST_CHANGE_PROPERTY);
         Map<String, Object> body = new LinkedHashMap<>((Map<String, Object>) u);
         body.put("properties", kept);
-        body.put("needUpdatePassword", false);
         return http.post()
                 .uri(uri -> uri.path("/api/update-user").queryParam("id", organization + "/" + username)
-                        .queryParam("columns", "properties,need_update_password").build())
+                        .queryParam("columns", "properties").build())
                 .bodyValue(body).retrieve().bodyToMono(Map.class)
                 .flatMap(w -> requireOk("update-user", username, w))
                 .then();
