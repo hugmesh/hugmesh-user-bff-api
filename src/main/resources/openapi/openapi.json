@@ -2984,6 +2984,28 @@
         }
       }
     },
+    "/bff/login-options" : {
+      "get" : {
+        "tags" : [ "OAuth sign-in" ],
+        "summary" : "The sign-in providers this host offers, and whether a first-time visitor can register through one.",
+        "operationId" : "loginOptions",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/actuator/info" : {
       "get" : {
         "tags" : [ "probes" ],

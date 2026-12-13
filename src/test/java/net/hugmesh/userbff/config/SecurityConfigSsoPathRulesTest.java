@@ -152,6 +152,19 @@ class SecurityConfigSsoPathRulesTest extends SecuritySliceSupport {
         client.post().uri("/bff/password-reset/_probe").exchange().expectStatus().isUnauthorized();
     }
 
+    // ── LOGIN OPTIONS — what the login page shows, before anyone has an account ──
+
+    @Test
+    void loginOptions_isReachable_withoutJwt() {
+        client.get().uri("/bff/login-options").exchange().expectStatus().isOk();
+    }
+
+    /** EXACT path: a sibling under the same prefix does not inherit anonymity. */
+    @Test
+    void loginOptionsSubtree_isNotBlanketPermitted_anonymousIs401() {
+        client.get().uri("/bff/login-options/_probe").exchange().expectStatus().isUnauthorized();
+    }
+
     // ── /bff/me + /bff/user/** still behind the authenticated() floor ──────────
 
     @Test
@@ -177,6 +190,7 @@ class SecurityConfigSsoPathRulesTest extends SecuritySliceSupport {
                 "/bff/register/complete", "/bff/register/_probe",
                 "/bff/password-reset/request", "/bff/password-reset/confirm",
                 "/bff/password-reset/_probe",
+                "/bff/login-options", "/bff/login-options/_probe",
                 "/bff/me", "/bff/user/_probe",
         })
         Mono<String> ok() {
