@@ -254,6 +254,10 @@ public class SecurityConfig {
         // patterns, never /bff/oauth/**, by the scoping rule above.
         ex.pathMatchers("/bff/oauth/providers", "/bff/oauth/{provider}/start",
                 "/bff/oauth/{provider}/callback").permitAll();
+        // The same list in the shape the login page and the Studio read
+        // (LoginOptionsController, hugmesh-user-bff-api#87): what the login page shows,
+        // before anyone has an account. EXACT path, by the scoping rule above.
+        ex.pathMatchers("/bff/login-options").permitAll();
         // ANONYMOUS PASSWORD RESET — the forgot-password legs, for a caller who by
         // definition has no session and no current password (PasswordResetController).
         // permitAll for the SAME reason /bff/login is: requiring the credential the
