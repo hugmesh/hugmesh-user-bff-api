@@ -95,6 +95,7 @@ class ProfileControllerCrossDomainTest {
     @MockitoBean AvatarService avatars;
     @MockitoBean CasdoorUserClient casdoorUserClient;
     @MockitoBean UserProfileRepository profileRepository;
+    @MockitoBean MatrixAvatarPublisher matrixAvatarPublisher;
 
     private static Collection<GrantedAuthority> authorities(String... names) {
         List<GrantedAuthority> out = new ArrayList<>();

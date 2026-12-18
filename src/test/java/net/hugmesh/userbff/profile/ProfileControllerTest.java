@@ -68,6 +68,7 @@ class ProfileControllerTest {
     @MockitoBean PrincipalDomain principalDomain;
     @MockitoBean CasdoorUserClient casdoorUserClient;
     @MockitoBean UserProfileRepository profileRepository;
+    @MockitoBean MatrixAvatarPublisher matrixAvatarPublisher;
     // Present so BffSessionAuthenticationWebFilter — auto-discovered into this
     // @WebFluxTest slice like any other @Component WebFilter — has something to call
     // for the bff_-session tests below; absent/disabled for every mockJwt() test above
