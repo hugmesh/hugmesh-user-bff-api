@@ -93,6 +93,8 @@ class ProfileControllerCrossDomainTest {
     @MockitoBean ReactiveJwtDecoder jwtDecoder;
     @MockitoBean ProfileService profiles;
     @MockitoBean AvatarService avatars;
+    @MockitoBean CasdoorUserClient casdoorUserClient;
+    @MockitoBean UserProfileRepository profileRepository;
 
     private static Collection<GrantedAuthority> authorities(String... names) {
         List<GrantedAuthority> out = new ArrayList<>();
