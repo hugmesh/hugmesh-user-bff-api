@@ -200,32 +200,6 @@ public class CasdoorUserClient {
     }
 
     /**
-     * Set the caller's Casdoor {@code avatar} (the OIDC {@code picture} claim every SSO consumer
-     * reads: the forum, Matrix SSO clients, Akkoma). {@code columns=avatar} scopes the write to
-     * that one column, like {@link #changeEmail}. Stub-gated the same way.
-     */
-    public Mono<Void> setAvatar(String username, String avatarUrl) {
-        if (http == null) {
-            log.info("[casdoor-user] (stub) avatar for {}/{} -> {} - Casdoor write disabled "
-                    + "(casdoor.account.enabled=false)", organization, username, avatarUrl);
-            return Mono.empty();
-        }
-        Map<String, Object> user = new LinkedHashMap<>();
-        user.put("owner", organization);
-        user.put("name", username);
-        user.put("avatar", avatarUrl);
-        return http.post()
-                .uri(uri -> uri.path("/api/update-user")
-                        .queryParam("id", organization + "/" + username)
-                        .queryParam("columns", "avatar").build())
-                .bodyValue(user)
-                .retrieve()
-                .bodyToMono(Map.class)
-                .flatMap(r -> requireOk("update-user(avatar)", username, r))
-                .then();
-    }
-
-    /**
      * Create an INVITED person's Casdoor account, already linked to their Google or Discord id
      * (hugmesh-generator#1107): {@code POST /api/add-user} with {@code linkField} (Casdoor's
      * {@code google} / {@code discord} user field) set to the provider's immutable id, so

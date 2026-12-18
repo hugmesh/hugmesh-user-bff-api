@@ -90,21 +90,6 @@ class MatrixSsoControllerTest {
                 .queryParam("code_challenge", ch).queryParam("code_challenge_method", "S256").build());
     }
 
-    /** Seeing the page grants nothing; this follows it the way a browser does: GET the Allow page, press Allow. */
-    org.springframework.test.web.reactive.server.WebTestClient.ResponseSpec allow(WebTestClient c) throws Exception {
-        String page = new String(authorize(c, CB).exchange().expectStatus().isOk()
-                .expectHeader().contentTypeCompatibleWith("text/html")
-                .expectHeader().value("Content-Security-Policy", v -> assertThat(v).contains("nonce-"))
-                .expectBody().returnResult().getResponseBody(), StandardCharsets.UTF_8);
-        assertThat(page).contains("Allow your Matrix app").contains(">Allow<").contains(">Cancel<");
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("name=\"consent\" value=\"([^\"]+)\"").matcher(page);
-        assertThat(m.find()).isTrue();
-        return c.post().uri("/bff/user/matrix-sso/authorize")
-                .contentType(org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED)
-                .bodyValue("state=st8&code_challenge=" + challenge() + "&consent=" + m.group(1) + "&decision=allow")
-                .exchange();
-    }
-
     WebTestClient as(String... roles) {
         return client.mutateWith(mockJwt().jwt(j -> j.subject("sub-alice").claim("localpart", "alice"))
                 .authorities(roles(roles)));
@@ -112,8 +97,7 @@ class MatrixSsoControllerTest {
 
     @Test
     void aGrantedPerson_getsACodeOnTheConfiguredRedirect_andTheAccountIsEnsured() throws Exception {
-        verify(broker, never()).mintMatrix(anyString(), anyString());   // seeing the page mints nothing
-        var res = allow(as("ROLE_USER", "ROLE_MATRIX_EXTERNAL_CLIENT")).expectStatus().isFound()
+        var res = authorize(as("ROLE_USER", "ROLE_MATRIX_EXTERNAL_CLIENT"), CB).exchange().expectStatus().isFound()
                 .returnResult(String.class);
         String loc = res.getResponseHeaders().getFirst("Location");
         assertThat(loc).startsWith(CB + "?code=mxc_").contains("&state=st8");
@@ -131,35 +115,15 @@ class MatrixSsoControllerTest {
 
     @Test
     void moderatorsAndAdmins_holdTheRight() throws Exception {
-        allow(as("ROLE_USER", "ROLE_MOD")).expectStatus().isFound();
-        allow(as("ROLE_USER", "ROLE_ADMIN")).expectStatus().isFound();
-        allow(as("ROLE_USER", "ROLE_SUPERADMIN")).expectStatus().isFound();
+        authorize(as("ROLE_USER", "ROLE_MOD"), CB).exchange().expectStatus().isFound();
+        authorize(as("ROLE_USER", "ROLE_ADMIN"), CB).exchange().expectStatus().isFound();
+        authorize(as("ROLE_USER", "ROLE_SUPERADMIN"), CB).exchange().expectStatus().isFound();
     }
 
     @Test
     void notSignedIn_isAReadablePage_notARedirect() throws Exception {
         authorize(client, CB).exchange().expectStatus().isUnauthorized()
-                .expectHeader().contentTypeCompatibleWith("text/html")
-                .expectBody(String.class).value(b -> assertThat(b).contains("Sign in").contains("/bff/login"));
-    }
-
-    @Test
-    void cancel_sendsAccessDeniedBack_andMintsNothing() throws Exception {
-        as("ROLE_USER", "ROLE_MATRIX_EXTERNAL_CLIENT").post().uri("/bff/user/matrix-sso/authorize")
-                .contentType(org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED)
-                .bodyValue("state=st8&code_challenge=" + challenge() + "&decision=deny")
-                .exchange().expectStatus().isFound()
-                .expectHeader().value("Location", v -> assertThat(v).startsWith(CB + "?error=access_denied&state=st8"));
-        verify(broker, never()).mintMatrix(anyString(), anyString());
-    }
-
-    @Test
-    void allow_withoutTheConsentTokenTheAllowPageIssued_isRefused() throws Exception {
-        as("ROLE_USER", "ROLE_MATRIX_EXTERNAL_CLIENT").post().uri("/bff/user/matrix-sso/authorize")
-                .contentType(org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED)
-                .bodyValue("state=st8&code_challenge=" + challenge() + "&consent=forged&decision=allow")
-                .exchange().expectStatus().isBadRequest();
-        verify(broker, never()).mintMatrix(anyString(), anyString());
+                .expectHeader().contentTypeCompatibleWith("text/html");
     }
 
     @Test

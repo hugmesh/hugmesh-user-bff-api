@@ -232,8 +232,6 @@ public class SecurityConfig {
         // cookie) would 401 at the chain and never reach the graceful branch that already
         // exists for exactly that case.
         ex.pathMatchers("/bff/login", "/bff/register", "/bff/session", "/bff/sessionOut").permitAll();
-        // A profile picture by its unguessable handle: the OIDC `picture` URL other services fetch.
-        ex.pathMatchers(org.springframework.http.HttpMethod.GET, "/bff/user/avatar/public/*").permitAll();
         // INVITE-GATED SELF-REGISTRATION (LegacyPathParityController) — admin-bff
         // AuthController parity for the two paths BOTH gateway route tables now send here
         // (operator decisions 25 and 40 on hugmesh-generator#347). permitAll for the same
