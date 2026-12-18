@@ -55,15 +55,17 @@ public class ProfileController {
     private final PrincipalDomain principalDomain;
     private final CasdoorUserClient casdoor;
     private final UserProfileRepository profileRepo;
+    private final MatrixAvatarPublisher matrixAvatar;
 
     public ProfileController(ProfileService profiles, AvatarService avatars,
                              PrincipalDomain principalDomain, CasdoorUserClient casdoor,
-                             UserProfileRepository profileRepo) {
+                             UserProfileRepository profileRepo, MatrixAvatarPublisher matrixAvatar) {
         this.profiles = profiles;
         this.avatars = avatars;
         this.principalDomain = principalDomain;
         this.casdoor = casdoor;
         this.profileRepo = profileRepo;
+        this.matrixAvatar = matrixAvatar;
     }
 
     /**
@@ -87,8 +89,11 @@ public class ProfileController {
         String proto = req.getHeaders().getFirst("X-Forwarded-Proto");
         String origin = (proto == null || proto.isBlank() ? "https" : proto.split(",")[0].trim())
                 + "://" + host.split(",")[0].trim();
+        Mono<Void> matrix = profileRepo.findAvatarBody(jwt.getSubject(), principalDomain.forScope(jwt))
+                .flatMap(b -> matrixAvatar.publish(jwt, b.bytes(), b.contentType()));
         return profileRepo.ensureAvatarRef(jwt.getSubject(), principalDomain.forScope(jwt))
                 .flatMap(ref -> casdoor.setAvatar(username, origin + "/bff/user/avatar/public/" + ref))
+                .then(matrix)
                 .onErrorResume(e -> {
                     org.slf4j.LoggerFactory.getLogger(ProfileController.class)
                             .warn("[avatar] publishing the picture to Casdoor failed: {}", e.toString());
