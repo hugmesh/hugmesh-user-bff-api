@@ -1,10 +1,13 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: hugmesh-backend
+# No HorizontalPodAutoscaler here (hugmesh-generator#686). The autoscaler lives
+# only in hugmesh-generator's specs/cluster/manifests, which also sets the
+# SPRING_R2DBC_POOL_* sizes its replica count needs; a copy here without them
+# let 2 to 6 pods open more connections than the database role allows.
 resources:
   - deployment.yaml
   - service.yaml
-  - hpa.yaml
 # First-party images now pull from the in-cluster GitLab container registry
 # (registry.hugmesh.net = the GitLab chart's hosts.domain default; project
 # path = <group>/<repo>). The CI in each repo pushes :<branch> + :<sha>; we track
