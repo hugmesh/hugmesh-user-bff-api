@@ -59,7 +59,6 @@ class ProfileControllerAvatarTest {
     @MockitoBean PrincipalDomain principalDomain;
     @MockitoBean CasdoorUserClient casdoorUserClient;
     @MockitoBean UserProfileRepository profileRepository;
-    @MockitoBean MatrixAvatarPublisher matrixAvatarPublisher;
 
     private static UserProfile withAvatar(String userId, String mxc) {
         return new UserProfile(userId, null, null, null, "Display", "internal", false, null, null, mxc);
