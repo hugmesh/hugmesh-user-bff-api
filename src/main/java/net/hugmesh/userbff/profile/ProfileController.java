@@ -53,55 +53,12 @@ public class ProfileController {
     private final ProfileService profiles;
     private final AvatarService avatars;
     private final PrincipalDomain principalDomain;
-    private final CasdoorUserClient casdoor;
-    private final UserProfileRepository profileRepo;
 
     public ProfileController(ProfileService profiles, AvatarService avatars,
-                             PrincipalDomain principalDomain, CasdoorUserClient casdoor,
-                             UserProfileRepository profileRepo) {
+                             PrincipalDomain principalDomain) {
         this.profiles = profiles;
         this.avatars = avatars;
         this.principalDomain = principalDomain;
-        this.casdoor = casdoor;
-        this.profileRepo = profileRepo;
-    }
-
-    /**
-     * Publish the caller's stored picture to their Casdoor account, so every OIDC consumer
-     * shows it. Best effort: a failure is logged, never fails the upload. No stored picture
-     * (or no usable login name) is a quiet no-op. The URL's origin is the one the caller
-     * reached this BFF on, so no domain is written into the code.
-     */
-    private Mono<Void> publishToCasdoor(Jwt jwt, org.springframework.http.server.reactive.ServerHttpRequest req) {
-        String username = usernameOf(jwt);
-        if (username == null) {
-            return Mono.empty();
-        }
-        String host = req.getHeaders().getFirst("X-Forwarded-Host");
-        if (host == null || host.isBlank()) {
-            host = req.getHeaders().getFirst("Host");
-        }
-        if (host == null || host.isBlank()) {
-            return Mono.empty();
-        }
-        String proto = req.getHeaders().getFirst("X-Forwarded-Proto");
-        String origin = (proto == null || proto.isBlank() ? "https" : proto.split(",")[0].trim())
-                + "://" + host.split(",")[0].trim();
-        return profileRepo.ensureAvatarRef(jwt.getSubject(), principalDomain.forScope(jwt))
-                .flatMap(ref -> casdoor.setAvatar(username, origin + "/bff/user/avatar/public/" + ref))
-                .onErrorResume(e -> {
-                    org.slf4j.LoggerFactory.getLogger(ProfileController.class)
-                            .warn("[avatar] publishing the picture to Casdoor failed: {}", e.toString());
-                    return Mono.empty();
-                });
-    }
-
-    @Operation(summary = "Publish my stored profile picture to my Casdoor account (the OIDC picture "
-            + "claim), so the forum, Matrix and Akkoma show it. Safe to repeat. 204 always.")
-    @PostMapping("/avatar/sync")
-    public Mono<ResponseEntity<Void>> syncAvatar(@AuthenticationPrincipal Jwt jwt,
-            org.springframework.http.server.reactive.ServerHttpRequest req) {
-        return publishToCasdoor(jwt, req).thenReturn(ResponseEntity.noContent().<Void>build());
     }
 
     /** Change-password body (typed + validated; was an untyped Map). The IdP
@@ -137,8 +94,7 @@ public class ProfileController {
             + "profile; the refreshed profile is returned. Owner = JWT subject.")
     @PostMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Mono<UserProfile> uploadAvatar(@AuthenticationPrincipal Jwt jwt,
-                                          @RequestPart("file") FilePart file,
-                                          org.springframework.http.server.reactive.ServerHttpRequest req) {
+                                          @RequestPart("file") FilePart file) {
         String owner = jwt.getSubject();
         String domain = principalDomain.forScope(jwt);
         String contentType = contentTypeOf(file);
@@ -158,7 +114,6 @@ public class ProfileController {
         // never overtaken by the read.
         return readCappedBytes(file)
                 .flatMap(bytes -> storeSniffedImage(owner, bytes, domain))
-                .then(Mono.defer(() -> publishToCasdoor(jwt, req)))
                 .then(Mono.defer(() -> profiles.get(owner, domain)));
     }
 

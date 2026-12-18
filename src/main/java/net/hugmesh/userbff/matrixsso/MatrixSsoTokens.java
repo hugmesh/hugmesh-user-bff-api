@@ -33,8 +33,6 @@ public class MatrixSsoTokens {
 
     public static final String CODE_PREFIX = "mxc_";
     public static final String ACCESS_PREFIX = "mxsso_";
-    static final String CONSENT_PREFIX = "mxk_";
-    static final long CONSENT_TTL_SECONDS = 300;
     static final long CODE_TTL_SECONDS = 60;
     static final long ACCESS_TTL_SECONDS = 300;
 
@@ -60,17 +58,6 @@ public class MatrixSsoTokens {
 
     public String issueCode(String localpart, String challenge, String redirectUri) {
         return seal(CODE_PREFIX, CODE_TTL_SECONDS, nonce(), localpart, challenge, redirectUri);
-    }
-
-    /** Proof that THIS signed-in person was shown the Allow page for THIS request: bound to the session's
-     *  subject, the state and the PKCE challenge, valid five minutes. Lets the Allow button be a plain form POST. */
-    public String issueConsent(String subject, String state, String challenge) {
-        return seal(CONSENT_PREFIX, CONSENT_TTL_SECONDS, nonce(), subject, state, challenge);
-    }
-
-    public boolean consentValid(String token, String subject, String state, String challenge) {
-        return open(CONSENT_PREFIX, token, 4)
-                .filter(f -> f[1].equals(subject) && f[2].equals(state) && f[3].equals(challenge)).isPresent();
     }
 
     public String issueAccessToken(String localpart) {
