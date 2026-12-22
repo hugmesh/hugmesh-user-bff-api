@@ -45,13 +45,6 @@ public class UserPreferencesService {
     // stays namespaced from any other remote's future preference keys. Field names
     // mirror the TS AppearancePreferences interface exactly.
     public static final String APPEARANCE_THEME = "mastodon.appearance.theme";
-    /**
-     * The mesh-wide theme (hugmesh-generator#1583): a catalogue theme id, validated by SHAPE here and by
-     * the domain's theme policy on save, because the catalogue (56+ palettes) lives in the Studio and web
-     * clients, not here. An id no renderer knows degrades to the default theme, never an error page.
-     */
-    public static final String UNIVERSAL_THEME = "appearance.theme";
-    private static final java.util.regex.Pattern THEME_ID = java.util.regex.Pattern.compile("^[a-z0-9][a-z0-9-]{0,63}$");
     public static final String APPEARANCE_ACCENT = "mastodon.appearance.accent";
     public static final String APPEARANCE_APPEARANCE = "mastodon.appearance.appearance";
     public static final String APPEARANCE_LAYOUT = "mastodon.appearance.layout";
@@ -182,12 +175,11 @@ public class UserPreferencesService {
      *  anything else so the durable store can't be turned into arbitrary storage). */
     /** Is this the key the theme policy governs? */
     public static boolean isThemeKey(String key) {
-        String k = key == null ? "" : key.trim();
-        return APPEARANCE_THEME.equals(k) || UNIVERSAL_THEME.equals(k);
+        return key != null && APPEARANCE_THEME.equals(key.trim());
     }
 
     static boolean isKnownKey(String key) {
-        return MEDIA_POISON_DEFAULT.equals(key) || UNIVERSAL_THEME.equals(key) || APPEARANCE_KEYS.contains(key);
+        return MEDIA_POISON_DEFAULT.equals(key) || APPEARANCE_KEYS.contains(key);
     }
 
     /** Validate + canonicalise a value for the given known key. The AI-poison default
@@ -205,13 +197,6 @@ public class UserPreferencesService {
                         "media.poison.default must be " + MediaPoisonMode.VOCABULARY);
             }
             return mode.value();
-        }
-        if (UNIVERSAL_THEME.equals(key)) {
-            String id = v.toLowerCase();
-            if (!THEME_ID.matcher(id).matches()) {
-                throw ApiException.badRequest(key + " must be a theme id: lowercase letters, digits and hyphens");
-            }
-            return id;
         }
         if (APPEARANCE_KEYS.contains(key)) {
             return normalizeAppearanceValue(key, v);
