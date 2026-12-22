@@ -95,6 +95,30 @@ class UserPreferencesServiceTest {
         }
 
         @Test
+        void universalTheme_acceptsAnyCatalogueShapedIdAndNormalisesCase() {
+            String key = UserPreferencesService.UNIVERSAL_THEME;
+            assertThat(service.put("us-th1", key, " Pride-Flag-2 ", "brandx").block()).containsEntry(key, "pride-flag-2");
+            assertThat(service.get("us-th1", "brandx").block()).containsEntry(key, "pride-flag-2");
+        }
+
+        @Test
+        void universalTheme_refusesAnythingThatIsNotAThemeId() {
+            String key = UserPreferencesService.UNIVERSAL_THEME;
+            for (String bad : new String[] {"", "-x", "a b", "a/../b", "<script>", "x".repeat(65)}) {
+                assertThatThrownBy(() -> service.put("us-th2", key, bad, "brandx").block())
+                        .withFailMessage("should refuse [%s]", bad).isNotNull();
+            }
+        }
+
+        @Test
+        void bothThemeKeysAreGovernedByThePolicy() {
+            assertThat(UserPreferencesService.isThemeKey("appearance.theme")).isTrue();
+            assertThat(UserPreferencesService.isThemeKey(" mastodon.appearance.theme ")).isTrue();
+            assertThat(UserPreferencesService.isThemeKey("mastodon.appearance.accent")).isFalse();
+            assertThat(UserPreferencesService.isThemeKey(null)).isFalse();
+        }
+
+        @Test
         void put_normalisesCaseToCanonicalMode() {
             assertThat(service.put("us-3", K, "HIGH", "brandx").block()).containsEntry(K, "high");
         }
