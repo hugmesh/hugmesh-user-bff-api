@@ -130,4 +130,7 @@
     <include file="db/changelog/021-vanity-username-reserved-canonical-sync.xml"/>
     <include file="db/changelog/022-user-profile-avatar-body.xml"/>
     <include file="db/changelog/023-user-profile-avatar-ref.xml"/>
+    <!-- 024: multi-brand cut-over re-stamp (hugmesh-generator#344). Inert until exactly one
+         brand is configured; see its header. -->
+    <include file="db/changelog/024-restamp-default-domain.xml"/>
 </databaseChangeLog>

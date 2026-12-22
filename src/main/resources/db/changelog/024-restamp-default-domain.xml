@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!--
+      024 - THE MULTI-BRAND CUT-OVER RE-STAMP (hugmesh-generator#344, ask 2)
+
+      Ported from hugmesh-wiki-bff-api's 007-restamp-default-domain.xml (issue #19 there),
+      which carries the full reasoning. This header states what differs and what an
+      operator needs; read wiki-bff's header for the measured detail behind each rule.
+
+      WHY. Every domain-scoped table here stamps `domain` from DomainRegistry, and with
+      APP_TENANCY_ISSUERS unset every principal resolves the literal 'default', so every
+      existing row carries 'default'. Setting APP_TENANCY_ISSUERS=https://id.<host>=<brand>
+      makes every principal resolve '<brand>', and every `WHERE domain = ?` read stops
+      matching those rows. A single pair leaves DomainRegistry.isMultiIssuer() false, so
+      nothing fails: the rows just vanish, and a user's blocks stored at 'default' stop applying. This changeset moves them to the
+      brand in the same boot that names it.
+
+      WHAT IT TOUCHES (exhaustive). Only the `domain` column, only where it is the literal
+      'default', in these tables, in ONE transaction (all move or none do):
+
+        user_profile                 (010)
+        user_preference              (010)
+        user_block                   (010) blocks
+        self_silence                 (010)
+        media_poison_decision        (010)
+        connected_client_audit       (010)
+        user_preferences_store       (011)
+        notification_preference      (012)
+        user_notifications           (012)
+        vn_character_part            (016)
+        vn_sticker_pack              (017)
+        mesh_device                  (019)
+
+      No DDL, no other column, no other row. Rows already at a brand are left alone.
+      DefaultDomainRestampChangesetTest also asserts that this list names every table
+      whose `domain` column defaults to 'default', so a table cannot be forgotten.
+
+      ARMING (derived at boot, nothing typed). RestampTargetEnvironmentPostProcessor
+      publishes the Liquibase parameter `user.restamp.target.domain` before Liquibase runs, and only when
+      app.tenancy.issuers names exactly ONE pair whose issuer is the one this resource
+      server trusts (spring.security.oauth2.resourceserver.jwt.issuer-uri), and the
+      database holds no rows in any third domain (RestampDataGuard). Unset, two or more
+      pairs, a pair on another issuer, or rows already in another brand: nothing is
+      published, the precondition below fails, onFail="CONTINUE" leaves the changeset
+      PENDING (not MARK_RAN), and no row is touched. Setting the parameter yourself
+      (SPRING_LIQUIBASE_PARAMETERS_USER_RESTAMP_TARGET_DOMAIN) always wins; it must match
+      ^[a-z0-9-]{1,64}$ and must not be 'default'.
+
+      AFTER THE ARMED BOOT, PIN IT. The brand is substituted into the SQL before Liquibase
+      checksums it, so a later boot that derives another brand, or none (issuers emptied,
+      a second brand added), fails Liquibase validation and the pod does not start. Set
+      SPRING_LIQUIBASE_PARAMETERS_USER_RESTAMP_TARGET_DOMAIN=<brand> permanently once the cut-over boot
+      succeeds. The cut-over boot log names the brand it used.
+
+      PRE-FLIGHT on any cluster that may not be single-issuer today:
+        SELECT domain, count(*) FROM user_profile GROUP BY domain;
+        SELECT domain, count(*) FROM user_preference GROUP BY domain;
+        SELECT domain, count(*) FROM user_block GROUP BY domain;
+        SELECT domain, count(*) FROM self_silence GROUP BY domain;
+        SELECT domain, count(*) FROM media_poison_decision GROUP BY domain;
+        SELECT domain, count(*) FROM connected_client_audit GROUP BY domain;
+        SELECT domain, count(*) FROM user_preferences_store GROUP BY domain;
+        SELECT domain, count(*) FROM notification_preference GROUP BY domain;
+        SELECT domain, count(*) FROM user_notifications GROUP BY domain;
+        SELECT domain, count(*) FROM vn_character_part GROUP BY domain;
+        SELECT domain, count(*) FROM vn_sticker_pack GROUP BY domain;
+        SELECT domain, count(*) FROM mesh_device GROUP BY domain;
+
+      Only 'default' (and possibly the brand being named) is the safe state.
+
+      COLLISIONS. If a unique key covers `domain` and a row at '<brand>' shares it with a
+      'default' row being moved, the UPDATE fails, the whole transaction rolls back, the
+      changeset stays unrecorded, and the application fails to boot until it is resolved.
+
+      ROLLBACK. `liquibase rollback-count 1` right after the cut-over boot, passing the same
+      parameter (-Duser.restamp.target.domain=<brand>); the CLI does not run the post-processor. The inverse
+      is exact only while nothing new has been written at '<brand>'.
+    -->
+
+    <!-- Rollback tag, gated by the same precondition so it is laid down in the armed run
+         itself, immediately before the re-stamp (see wiki-bff 007 for why not runAlways). -->
+    <changeSet id="024-tag-before-default-domain-restamp" author="hugmesh">
+        <preConditions onFail="CONTINUE" onError="CONTINUE"
+                       onFailMessage="user-bff 024: multi-brand cut-over NOT armed, so the pre-re-stamp rollback tag is not laid down."
+                       onErrorMessage="user-bff 024: could not evaluate the arming precondition for the rollback tag. Leaving it un-tagged.">
+            <and>
+                <dbms type="postgresql"/>
+                <changeLogPropertyDefined property="user.restamp.target.domain"/>
+                <not>
+                    <changeLogPropertyDefined property="user.restamp.target.domain" value="default"/>
+                </not>
+                <sqlCheck expectedResult="1">
+                    SELECT CASE WHEN '${user.restamp.target.domain}' ~ '^[a-z0-9-]{1,64}$'
+                                THEN 1 ELSE 0 END
+                </sqlCheck>
+            </and>
+        </preConditions>
+        <tagDatabase tag="pre-default-domain-restamp"/>
+    </changeSet>
+
+    <changeSet id="024-restamp-default-domain-to-brand" author="hugmesh">
+        <!-- INERT UNLESS ARMED. onFail=CONTINUE, not MARK_RAN: an un-armed run must leave
+             this PENDING so a later cut-over can still run it. Same precondition as the
+             tag above, character for character. -->
+        <preConditions onFail="CONTINUE" onError="CONTINUE"
+                       onFailMessage="user-bff 024: multi-brand cut-over re-stamp NOT armed. It stays PENDING until user.restamp.target.domain names the brand (^[a-z0-9-]{1,64}$, not 'default')."
+                       onErrorMessage="user-bff 024: could not evaluate the arming precondition. Leaving the re-stamp PENDING and the data untouched.">
+            <and>
+                <dbms type="postgresql"/>
+                <changeLogPropertyDefined property="user.restamp.target.domain"/>
+                <not>
+                    <changeLogPropertyDefined property="user.restamp.target.domain" value="default"/>
+                </not>
+                <sqlCheck expectedResult="1">
+                    SELECT CASE WHEN '${user.restamp.target.domain}' ~ '^[a-z0-9-]{1,64}$'
+                                THEN 1 ELSE 0 END
+                </sqlCheck>
+            </and>
+        </preConditions>
+        <comment>Multi-brand cut-over: re-stamp every domain='default' row in 12 tables to the
+                 brand. One transaction.</comment>
+        <sql>
+            UPDATE user_profile SET domain = '${user.restamp.target.domain}' WHERE domain = 'default';
+            UPDATE user_preference SET domain = '${user.restamp.target.domain}' WHERE domain = 'default';
+            UPDATE user_block SET domain = '${user.restamp.target.domain}' WHERE domain = 'default';
+            UPDATE self_silence SET domain = '${user.restamp.target.domain}' WHERE domain = 'default';
+            UPDATE media_poison_decision SET domain = '${user.restamp.target.domain}' WHERE domain = 'default';
+            UPDATE connected_client_audit SET domain = '${user.restamp.target.domain}' WHERE domain = 'default';
+            UPDATE user_preferences_store SET domain = '${user.restamp.target.domain}' WHERE domain = 'default';
+            UPDATE notification_preference SET domain = '${user.restamp.target.domain}' WHERE domain = 'default';
+            UPDATE user_notifications SET domain = '${user.restamp.target.domain}' WHERE domain = 'default';
+            UPDATE vn_character_part SET domain = '${user.restamp.target.domain}' WHERE domain = 'default';
+            UPDATE vn_sticker_pack SET domain = '${user.restamp.target.domain}' WHERE domain = 'default';
+            UPDATE mesh_device SET domain = '${user.restamp.target.domain}' WHERE domain = 'default';
+        </sql>
+        <rollback>
+            <sql>
+                UPDATE mesh_device SET domain = 'default' WHERE domain = '${user.restamp.target.domain}';
+                UPDATE vn_sticker_pack SET domain = 'default' WHERE domain = '${user.restamp.target.domain}';
+                UPDATE vn_character_part SET domain = 'default' WHERE domain = '${user.restamp.target.domain}';
+                UPDATE user_notifications SET domain = 'default' WHERE domain = '${user.restamp.target.domain}';
+                UPDATE notification_preference SET domain = 'default' WHERE domain = '${user.restamp.target.domain}';
+                UPDATE user_preferences_store SET domain = 'default' WHERE domain = '${user.restamp.target.domain}';
+                UPDATE connected_client_audit SET domain = 'default' WHERE domain = '${user.restamp.target.domain}';
+                UPDATE media_poison_decision SET domain = 'default' WHERE domain = '${user.restamp.target.domain}';
+                UPDATE self_silence SET domain = 'default' WHERE domain = '${user.restamp.target.domain}';
+                UPDATE user_block SET domain = 'default' WHERE domain = '${user.restamp.target.domain}';
+                UPDATE user_preference SET domain = 'default' WHERE domain = '${user.restamp.target.domain}';
+                UPDATE user_profile SET domain = 'default' WHERE domain = '${user.restamp.target.domain}';
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
