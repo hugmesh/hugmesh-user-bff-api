@@ -12,6 +12,9 @@
     "name" : "Assistant SSO provider",
     "description" : "Sign-in for the assistant's chat web app."
   }, {
+    "name" : "Appearance",
+    "description" : "The theme options this member may choose from."
+  }, {
     "name" : "Mastodon web sign-in",
     "description" : "Signs the caller in to Mastodon's web session so their own app can finish OAuth in the browser."
   }, {
@@ -2909,6 +2912,25 @@
         }
       }
     },
+    "/bff/user/appearance/options" : {
+      "get" : {
+        "tags" : [ "Appearance" ],
+        "summary" : "My theme options",
+        "operationId" : "appearanceOptions",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ThemeResolution"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/user/_probe" : {
       "get" : {
         "tags" : [ "probes" ],
@@ -4392,6 +4414,29 @@
           "ts" : {
             "type" : "string",
             "format" : "date-time"
+          }
+        }
+      },
+      "ThemeResolution" : {
+        "type" : "object",
+        "properties" : {
+          "theme" : {
+            "type" : "string"
+          },
+          "forced" : {
+            "type" : "boolean"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "allowedAll" : {
+            "type" : "boolean"
+          },
+          "allowed" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         }
       },
