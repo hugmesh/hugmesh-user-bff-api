@@ -37,6 +37,10 @@ public class PublicAvatarController {
         this.profiles = profiles;
     }
 
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+            description = "The picture, typed by the content type recorded at upload.",
+            content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "image/*",
+                    schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string", format = "binary")))
     @GetMapping("/{ref}")
     public Mono<ResponseEntity<byte[]>> serve(@PathVariable String ref) {
         if (ref == null || !REF_SHAPE.matcher(ref).matches()) {

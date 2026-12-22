@@ -337,6 +337,38 @@ public class AdminBffInternalClient {
                 .defaultIfEmpty(List.of());
     }
 
+    /** The visibility answer admin-bff gives for the member directory switch. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record DirectoryVisibility(boolean hidden) {
+    }
+
+    /**
+     * A member hides from, or returns to, the member directory search ({@code PUT
+     * /bff/internal/directory/visibility}). {@code sub} is the caller's own Casdoor subject, taken by the
+     * controller from their validated JWT. Same fail-closed stub semantics as every call here.
+     */
+    public Mono<DirectoryVisibility> setDirectoryHidden(String sub, boolean hidden) {
+        if (http == null) {
+            return stub("setDirectoryHidden");
+        }
+        return http.put()
+                .uri("/bff/internal/directory/visibility")
+                .bodyValue(java.util.Map.of("sub", sub, "hidden", hidden))
+                .retrieve()
+                .bodyToMono(DirectoryVisibility.class);
+    }
+
+    /** Whether the member is hidden from the directory search. */
+    public Mono<DirectoryVisibility> directoryVisibility(String sub) {
+        if (http == null) {
+            return stub("directoryVisibility");
+        }
+        return http.get()
+                .uri(b -> b.path("/bff/internal/directory/visibility").queryParam("sub", sub).build())
+                .retrieve()
+                .bodyToMono(DirectoryVisibility.class);
+    }
+
     /** Fetch the account view by id (e.g. after resolving a session). */
     public Mono<AccountView> getAccount(String accountId) {
         if (http == null) {
