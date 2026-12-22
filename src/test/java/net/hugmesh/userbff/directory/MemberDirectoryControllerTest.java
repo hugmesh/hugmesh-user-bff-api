@@ -173,27 +173,4 @@ class MemberDirectoryControllerTest {
         StepVerifier.create(controller.lookup(jwt("https://id.brandx.example", "plain", List.of("user")), List.of("alice")))
                 .assertNext(l -> { assertThat(l.get(0).subject()).isNull(); assertThat(l.get(0).identity()).isNull(); }).verifyComplete();
     }
-
-    @Test
-    void a_member_changes_only_their_own_visibility_from_their_jwt_subject() {
-        when(admin.setDirectoryHidden("u1", true))
-                .thenReturn(Mono.just(new AdminBffInternalClient.DirectoryVisibility(true)));
-        StepVerifier.create(controller.setVisibility(jwt("https://id.brandx.example", "u1", List.of("user")),
-                        new MemberDirectoryController.VisibilityRequest(true)))
-                .expectNext(new AdminBffInternalClient.DirectoryVisibility(true))
-                .verifyComplete();
-        org.mockito.Mockito.verify(admin).setDirectoryHidden("u1", true);
-        org.mockito.Mockito.verify(admin, org.mockito.Mockito.never())
-                .setDirectoryHidden(org.mockito.ArgumentMatchers.argThat(sub -> !"u1".equals(sub)),
-                        org.mockito.ArgumentMatchers.anyBoolean());
-    }
-
-    @Test
-    void reading_the_switch_asks_for_the_callers_own_subject() {
-        when(admin.directoryVisibility("u2"))
-                .thenReturn(Mono.just(new AdminBffInternalClient.DirectoryVisibility(false)));
-        StepVerifier.create(controller.visibility(jwt("https://id.brandx.example", "u2", List.of("user"))))
-                .expectNext(new AdminBffInternalClient.DirectoryVisibility(false))
-                .verifyComplete();
-    }
 }

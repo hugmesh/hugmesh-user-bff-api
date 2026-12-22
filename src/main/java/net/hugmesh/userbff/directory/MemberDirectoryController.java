@@ -13,8 +13,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -93,31 +91,6 @@ public class MemberDirectoryController {
         boolean superadmin = Roles.isSuperadmin(jwt);
         String scope = principalDomain.forScope(jwt);   // null = superadmin; "__deny__" = unresolved issuer
         return admin.lookupMeshUsers(scope, superadmin, names).map(rows -> reveal(rows, jwt));
-    }
-
-    /** The body of a visibility change. */
-    public record VisibilityRequest(boolean hidden) {
-    }
-
-    /**
-     * A member hides from (or returns to) the directory search the type-to-find boxes read. The subject is the
-     * caller's own, from their validated JWT: there is no way to name another member. Visible by default.
-     */
-    @PreAuthorize("hasRole('USER')")
-    @Operation(summary = "Hide yourself from, or return to, the member directory search.",
-            operationId = "memberDirectorySetVisibility")
-    @PutMapping("/visibility")
-    public Mono<AdminBffInternalClient.DirectoryVisibility> setVisibility(
-            @AuthenticationPrincipal Jwt jwt, @RequestBody VisibilityRequest body) {
-        return admin.setDirectoryHidden(jwt.getSubject(), body.hidden());
-    }
-
-    @PreAuthorize("hasRole('USER')")
-    @Operation(summary = "Are you hidden from the member directory search.",
-            operationId = "memberDirectoryVisibility")
-    @GetMapping("/visibility")
-    public Mono<AdminBffInternalClient.DirectoryVisibility> visibility(@AuthenticationPrincipal Jwt jwt) {
-        return admin.directoryVisibility(jwt.getSubject());
     }
 
     /**

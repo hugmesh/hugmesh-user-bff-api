@@ -445,52 +445,6 @@
         }
       }
     },
-    "/bff/user/directory/visibility" : {
-      "get" : {
-        "tags" : [ "member-directory-controller" ],
-        "summary" : "Are you hidden from the member directory search.",
-        "operationId" : "memberDirectoryVisibility",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/DirectoryVisibility"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put" : {
-        "tags" : [ "member-directory-controller" ],
-        "summary" : "Hide yourself from, or return to, the member directory search.",
-        "operationId" : "memberDirectorySetVisibility",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/VisibilityRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/DirectoryVisibility"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/bff/user/cards/{slug}" : {
       "get" : {
         "tags" : [ "Cards" ],
@@ -824,18 +778,6 @@
         }
       }
     },
-    "/bff/user/profile/avatar/sync" : {
-      "post" : {
-        "tags" : [ "Profile" ],
-        "summary" : "Publish my stored profile picture to my Casdoor account (the OIDC picture claim), so the forum, Matrix and Akkoma show it. Safe to repeat. 204 always.",
-        "operationId" : "syncAvatar",
-        "responses" : {
-          "200" : {
-            "description" : "OK"
-          }
-        }
-      }
-    },
     "/bff/user/profile/avatar" : {
       "post" : {
         "tags" : [ "Profile" ],
@@ -1120,85 +1062,6 @@
                   "additionalProperties" : {
                     "type" : "object"
                   }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/bff/user/matrix-sso/authorize" : {
-      "get" : {
-        "tags" : [ "Matrix SSO provider" ],
-        "summary" : "Authorize endpoint for the homeserver's single sign-on (browser). Needs the site session and the Matrix external-client right.",
-        "operationId" : "authorize",
-        "parameters" : [ {
-          "name" : "client_id",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "redirect_uri",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "response_type",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "state",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "code_challenge",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "code_challenge_method",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "An HTML page when sign-in cannot go on; a successful sign-in answers 302 to the app.",
-            "content" : {
-              "text/html" : {
-                "schema" : {
-                  "type" : "string"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post" : {
-        "tags" : [ "Matrix SSO provider" ],
-        "summary" : "The Allow button: a signed-in person who was shown the Allow page confirms (or cancels) the request.",
-        "operationId" : "confirm",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "string"
                 }
               }
             }
@@ -1874,7 +1737,7 @@
       "post" : {
         "tags" : [ "Password reset" ],
         "summary" : "Redeem a reset code and set a new password. 200 only when the IdP actually wrote the credential; 400 with one non-revealing message when the code or the new password was refused; 503 when password reset is dark.",
-        "operationId" : "confirm_1",
+        "operationId" : "confirm",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2204,6 +2067,68 @@
                   "additionalProperties" : {
                     "type" : "object"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/user/matrix-sso/authorize" : {
+      "get" : {
+        "tags" : [ "Matrix SSO provider" ],
+        "summary" : "Authorize endpoint for the homeserver's single sign-on (browser). Needs the site session and the Matrix external-client right.",
+        "operationId" : "authorize",
+        "parameters" : [ {
+          "name" : "client_id",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "redirect_uri",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "response_type",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "state",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "code_challenge",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "code_challenge_method",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "An HTML page when sign-in cannot go on; a successful sign-in answers 302 to the app.",
+            "content" : {
+              "text/html" : {
+                "schema" : {
+                  "type" : "string"
                 }
               }
             }
@@ -2761,33 +2686,6 @@
               "text/html" : {
                 "schema" : {
                   "type" : "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/bff/user/avatar/public/{ref}" : {
-      "get" : {
-        "tags" : [ "public-avatar-controller" ],
-        "operationId" : "serve",
-        "parameters" : [ {
-          "name" : "ref",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "The picture, typed by the content type recorded at upload.",
-            "content" : {
-              "image/*" : {
-                "schema" : {
-                  "type" : "string",
-                  "format" : "binary"
                 }
               }
             }
@@ -3624,14 +3522,6 @@
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
-          }
-        }
-      },
-      "DirectoryVisibility" : {
-        "type" : "object",
-        "properties" : {
-          "hidden" : {
-            "type" : "boolean"
           }
         }
       },
