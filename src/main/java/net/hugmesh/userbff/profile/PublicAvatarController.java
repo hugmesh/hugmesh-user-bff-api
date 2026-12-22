@@ -37,6 +37,10 @@ public class PublicAvatarController {
         this.profiles = profiles;
     }
 
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+            description = "The picture, typed by the content type recorded at upload.",
+            content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "image/*",
+                    schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string", format = "binary")))
     @GetMapping("/{ref}")
     public Mono<ResponseEntity<byte[]>> serve(@PathVariable String ref) {
         if (ref == null || !REF_SHAPE.matcher(ref).matches()) {
@@ -44,17 +48,20 @@ public class PublicAvatarController {
         }
         return profiles.findAvatarBodyByRef(ref)
                 .filter(r -> r.bytes() != null && r.bytes().length > 0)
-                .<ResponseEntity<byte[]>>map(r -> {
-                    String type = r.contentType() == null || r.contentType().isBlank()
-                            ? MediaType.IMAGE_PNG_VALUE : r.contentType();
-                    return SERVEABLE.contains(type)
-                            ? ResponseEntity.ok().contentType(MediaType.parseMediaType(type))
-                                    .header("X-Content-Type-Options", "nosniff")
-                                    .header("Content-Security-Policy", "default-src 'none'")
-                                    .cacheControl(CacheControl.noCache())
-                                    .body(r.bytes())
-                            : ResponseEntity.<byte[]>notFound().build();
-                })
+                .map(PublicAvatarController::toResponse)
                 .switchIfEmpty(Mono.error(ApiException.notFound("avatar not found")));
+    }
+
+    /** One avatar row as a response: only a raster type that cleared the upload sniff is served, else a uniform 404. */
+    private static ResponseEntity<byte[]> toResponse(UserProfileRepository.AvatarBodyForRef r) {
+        String type = r.contentType() == null || r.contentType().isBlank()
+                ? MediaType.IMAGE_PNG_VALUE : r.contentType();
+        return SERVEABLE.contains(type)
+                ? ResponseEntity.ok().contentType(MediaType.parseMediaType(type))
+                        .header("X-Content-Type-Options", "nosniff")
+                        .header("Content-Security-Policy", "default-src 'none'")
+                        .cacheControl(CacheControl.noCache())
+                        .body(r.bytes())
+                : ResponseEntity.<byte[]>notFound().build();
     }
 }

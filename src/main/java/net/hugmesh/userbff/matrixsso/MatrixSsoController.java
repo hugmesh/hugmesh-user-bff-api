@@ -128,27 +128,35 @@ public class MatrixSsoController {
             return Mono.just(page(HttpStatus.SERVICE_UNAVAILABLE, "Not available",
                     "Signing in with your own Matrix app is not switched on here."));
         }
-        return exchange.getFormData().flatMap(f -> {
-            String state = f.getFirst("state"), challenge = f.getFirst("code_challenge");
-            if (state == null || state.isBlank() || challenge == null || challenge.length() < 43) {
-                return Mono.just(page(HttpStatus.BAD_REQUEST, "Request not understood",
-                        "Start again from your Matrix app."));
-            }
-            if ("deny".equals(f.getFirst("decision"))) {
-                String to = UriComponentsBuilder.fromUriString(redirectUri)
-                        .queryParam("error", "access_denied").queryParam("state", state).build().encode().toUriString();
-                return Mono.just(ResponseEntity.status(HttpStatus.FOUND).header(HttpHeaders.LOCATION, to)
-                        .header(HttpHeaders.CACHE_CONTROL, "no-store").<String>build());
-            }
-            return ReactiveSecurityContextHolder.getContext()
-                    .map(SecurityContext::getAuthentication)
-                    .filter(a -> a != null && a.isAuthenticated() && a.getPrincipal() instanceof Jwt)
-                    .flatMap(a -> tokens.consentValid(f.getFirst("consent"), ((Jwt) a.getPrincipal()).getSubject(), state, challenge)
-                            ? grant(a, state, challenge)
-                            : Mono.just(page(HttpStatus.BAD_REQUEST, "This page expired",
-                                    "Start the sign-in again from your Matrix app.")))
-                    .switchIfEmpty(Mono.fromSupplier(MatrixSsoController::signInPage));
-        });
+        return exchange.getFormData().flatMap(this::confirmForm);
+    }
+
+    /** The Allow / Cancel form post: validate the request, honour a Cancel, otherwise grant for the signed-in person. */
+    private Mono<ResponseEntity<String>> confirmForm(org.springframework.util.MultiValueMap<String, String> f) {
+        String state = f.getFirst("state"), challenge = f.getFirst("code_challenge");
+        if (state == null || state.isBlank() || challenge == null || challenge.length() < 43) {
+            return Mono.just(page(HttpStatus.BAD_REQUEST, "Request not understood",
+                    "Start again from your Matrix app."));
+        }
+        if ("deny".equals(f.getFirst("decision"))) {
+            return Mono.just(denied(state));
+        }
+        return ReactiveSecurityContextHolder.getContext()
+                .map(SecurityContext::getAuthentication)
+                .filter(a -> a != null && a.isAuthenticated() && a.getPrincipal() instanceof Jwt)
+                .flatMap(a -> tokens.consentValid(f.getFirst("consent"), ((Jwt) a.getPrincipal()).getSubject(), state, challenge)
+                        ? grant(a, state, challenge)
+                        : Mono.just(page(HttpStatus.BAD_REQUEST, "This page expired",
+                                "Start the sign-in again from your Matrix app.")))
+                .switchIfEmpty(Mono.fromSupplier(MatrixSsoController::signInPage));
+    }
+
+    /** Cancel: back to the Matrix app with {@code access_denied}. */
+    private ResponseEntity<String> denied(String state) {
+        String to = UriComponentsBuilder.fromUriString(redirectUri)
+                .queryParam("error", "access_denied").queryParam("state", state).build().encode().toUriString();
+        return ResponseEntity.status(HttpStatus.FOUND).header(HttpHeaders.LOCATION, to)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store").<String>build();
     }
 
     /** The page a signed-in person sees: who they are, what is asking, Allow / Cancel. Nothing is granted by seeing it. */

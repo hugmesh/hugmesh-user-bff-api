@@ -1,5 +1,6 @@
 package net.hugmesh.userbff.profile;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,6 +26,8 @@ import net.hugmesh.userbff.hsproxy.ServiceTokenBroker;
  * (never the token or the bytes) and swallowed, because the picture is already stored and published
  * to Casdoor.
  */
+@SuppressFBWarnings(value = "EI_EXPOSE_REP2",
+        justification = "Spring constructor injection: the container owns these singleton collaborators and none is mutated after construction; a defensive copy of a bean is meaningless.")
 @Service
 public class MatrixAvatarPublisher {
 
