@@ -63,13 +63,10 @@ public class UserPreferencesController {
 
     private final UserPreferencesService service;
     private final PrincipalDomain principalDomain;
-    private final net.hugmesh.userbff.appearance.ThemePolicyGuard themeGuard;
 
-    public UserPreferencesController(UserPreferencesService service, PrincipalDomain principalDomain,
-                                     net.hugmesh.userbff.appearance.ThemePolicyGuard themeGuard) {
+    public UserPreferencesController(UserPreferencesService service, PrincipalDomain principalDomain) {
         this.service = service;
         this.principalDomain = principalDomain;
-        this.themeGuard = themeGuard;
     }
 
     /** PUT body: upsert one durable preference (key + value), both bounded/validated.
@@ -96,17 +93,8 @@ public class UserPreferencesController {
     @Operation(summary = "Upsert one of my durable preferences (returns the resolved view).")
     @PutMapping
     public Mono<Map<String, String>> put(@AuthenticationPrincipal Jwt jwt,
-                                         org.springframework.security.core.Authentication auth,
                                          @RequestBody
                                          @jakarta.validation.Valid PreferenceUpsert body) {
-        Mono<Map<String, String>> save =
-                service.put(jwt.getSubject(), body.key(), body.value(), principalDomain.forScope(jwt));
-        // The theme is governed by the domain's theme policy (hugmesh-generator#1583): a forced theme or
-        // an allowed set is enforced HERE, not only in the picker, so a hand-made request cannot bypass it.
-        if (UserPreferencesService.isThemeKey(body.key())) {
-            return themeGuard.require(jwt, auth.getAuthorities(), body.value() == null ? "" : body.value().trim())
-                    .then(save);
-        }
-        return save;
+        return service.put(jwt.getSubject(), body.key(), body.value(), principalDomain.forScope(jwt));
     }
 }

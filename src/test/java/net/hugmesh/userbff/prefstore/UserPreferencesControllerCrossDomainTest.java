@@ -69,13 +69,11 @@ class UserPreferencesControllerCrossDomainTest {
     // the client from the ApplicationContext with .apply(springSecurity()).
     @org.junit.jupiter.api.BeforeEach
     void setUpSecuredWebTestClient() {
-        when(themeGuard.require(any(), any(), any())).thenReturn(Mono.empty());
         client = WebTestClient.bindToApplicationContext(context).apply(springSecurity()).build();
     }
 
     @MockitoBean ReactiveJwtDecoder jwtDecoder;
     @MockitoBean UserPreferencesService service;
-    @MockitoBean net.hugmesh.userbff.appearance.ThemePolicyGuard themeGuard;
 
     private static Collection<GrantedAuthority> authorities(String... names) {
         List<GrantedAuthority> out = new ArrayList<>();

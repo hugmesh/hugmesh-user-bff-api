@@ -337,50 +337,6 @@ public class AdminBffInternalClient {
                 .defaultIfEmpty(List.of());
     }
 
-    /** What theme a member gets and may pick, as admin-bff's theme policy resolves it (#1583). */
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ThemeResolution(String theme, boolean forced, String source, boolean allowedAll,
-                                  List<String> allowed) {
-        public ThemeResolution {
-            allowed = allowed == null ? List.of() : List.copyOf(allowed);
-        }
-
-        @Override
-        public List<String> allowed() {
-            return List.copyOf(allowed);
-        }
-
-        /** May this member pick {@code theme}? A forced theme is the only one allowed. */
-        public boolean permits(String candidate) {
-            if (forced) {
-                return theme != null && theme.equals(candidate);
-            }
-            return allowedAll || allowed.contains(candidate);
-        }
-    }
-
-    /**
-     * The theme policy for a member ({@code GET /bff/internal/theme-policy/resolve}). {@code domain}
-     * and {@code roles} come from the caller's VALIDATED JWT, never from the browser. Same fail-closed
-     * stub semantics as every call here.
-     */
-    public Mono<ThemeResolution> themePolicy(String domain, List<String> rolesMostPrivilegedFirst,
-                                            String member, String pick, String platformDefault) {
-        if (http == null) {
-            return stub("themePolicy");
-        }
-        return http.get()
-                .uri(b -> b.path("/bff/internal/theme-policy/resolve")
-                        .queryParam("domain", domain == null ? "" : domain)
-                        .queryParam("roles", String.join(",", rolesMostPrivilegedFirst))
-                        .queryParamIfPresent("member", java.util.Optional.ofNullable(member))
-                        .queryParamIfPresent("pick", java.util.Optional.ofNullable(pick))
-                        .queryParam("platform", platformDefault)
-                        .build())
-                .retrieve()
-                .bodyToMono(ThemeResolution.class);
-    }
-
     /** The visibility answer admin-bff gives for the member directory switch. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record DirectoryVisibility(boolean hidden) {

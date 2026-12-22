@@ -173,11 +173,6 @@ public class UserPreferencesService {
 
     /** True iff {@code key} is a preference this BFF recognises (fail-closed on
      *  anything else so the durable store can't be turned into arbitrary storage). */
-    /** Is this the key the theme policy governs? */
-    public static boolean isThemeKey(String key) {
-        return key != null && APPEARANCE_THEME.equals(key.trim());
-    }
-
     static boolean isKnownKey(String key) {
         return MEDIA_POISON_DEFAULT.equals(key) || APPEARANCE_KEYS.contains(key);
     }
