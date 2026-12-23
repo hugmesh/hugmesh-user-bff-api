@@ -3,6 +3,8 @@ package net.hugmesh.userbff.appearance;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import net.hugmesh.userbff.auth.AdminBffInternalClient.ThemeResolution;
+import net.hugmesh.userbff.prefstore.UserPreferencesService;
+import net.hugmesh.userbff.security.PrincipalDomain;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,14 +26,23 @@ import reactor.core.publisher.Mono;
 public class AppearanceOptionsController {
 
     private final ThemePolicyGuard guard;
+    private final UserPreferencesService preferences;
+    private final PrincipalDomain principalDomain;
 
-    public AppearanceOptionsController(ThemePolicyGuard guard) {
+    public AppearanceOptionsController(ThemePolicyGuard guard, UserPreferencesService preferences,
+                                       PrincipalDomain principalDomain) {
         this.guard = guard;
+        this.preferences = preferences;
+        this.principalDomain = principalDomain;
     }
 
     @Operation(summary = "My theme options", operationId = "appearanceOptions")
     @GetMapping("/options")
     public Mono<ThemeResolution> options(@AuthenticationPrincipal Jwt jwt, Authentication auth) {
-        return guard.resolve(jwt, auth.getAuthorities(), null);
+        // The member's own saved pick goes in, so the answer is the EFFECTIVE theme (a forced rule still
+        // wins, a pick the policy no longer allows falls back to the domain's default).
+        return preferences.get(jwt.getSubject(), principalDomain.forScope(jwt))
+                .map(prefs -> prefs.getOrDefault(UserPreferencesService.UNIVERSAL_THEME, ""))
+                .flatMap(pick -> guard.resolve(jwt, auth.getAuthorities(), pick.isBlank() ? null : pick));
     }
 }
