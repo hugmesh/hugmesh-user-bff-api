@@ -1,0 +1,4 @@
+# Spring Boot 4 loads EnvironmentPostProcessor implementations from THIS file, under THIS
+# key. Registered any other way the class never runs, silently (hugmesh-generator#344).
+org.springframework.boot.EnvironmentPostProcessor=\
+net.hugmesh.userbff.config.RestampTargetEnvironmentPostProcessor
