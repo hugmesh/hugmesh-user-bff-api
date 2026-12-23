@@ -103,9 +103,10 @@ public class UserPreferencesController {
                 service.put(jwt.getSubject(), body.key(), body.value(), principalDomain.forScope(jwt));
         // The theme is governed by the domain's theme policy (hugmesh-generator#1583): a forced theme or
         // an allowed set is enforced HERE, not only in the picker, so a hand-made request cannot bypass it.
-        if (UserPreferencesService.isThemeKey(body.key())) {
-            return themeGuard.require(jwt, auth.getAuthorities(), body.value() == null ? "" : body.value().trim())
-                    .then(save);
+        // Clearing the pick (an empty value) is always allowed: it only hands the choice back to the domain.
+        String picked = body.value() == null ? "" : body.value().trim();
+        if (UserPreferencesService.isThemeKey(body.key()) && !picked.isEmpty()) {
+            return themeGuard.require(jwt, auth.getAuthorities(), picked).then(save);
         }
         return save;
     }

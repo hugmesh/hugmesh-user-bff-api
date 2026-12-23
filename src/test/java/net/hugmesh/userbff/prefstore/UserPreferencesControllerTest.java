@@ -107,6 +107,32 @@ class UserPreferencesControllerTest {
         }
 
         @Test
+        void put_aThemePickIsCheckedAgainstThePolicy() {
+            when(service.put(eq("alice"), eq("appearance.theme"), eq("pride"), any()))
+                    .thenReturn(Mono.just(Map.of("appearance.theme", "pride")));
+
+            client.mutateWith(mockJwt().jwt(j -> j.subject("alice")).authorities(authorities("ROLE_USER")))
+                    .put().uri("/bff/user/preferences").contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue(Map.of("key", "appearance.theme", "value", "pride"))
+                    .exchange().expectStatus().isOk();
+
+            verify(themeGuard).require(any(), any(), eq("pride"));
+        }
+
+        @Test
+        void put_clearingTheThemePickNeedsNoPolicyCheck() {
+            when(service.put(eq("alice"), eq("appearance.theme"), eq(""), any()))
+                    .thenReturn(Mono.just(Map.of("appearance.theme", "")));
+
+            client.mutateWith(mockJwt().jwt(j -> j.subject("alice")).authorities(authorities("ROLE_USER")))
+                    .put().uri("/bff/user/preferences").contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue(Map.of("key", "appearance.theme", "value", ""))
+                    .exchange().expectStatus().isOk();
+
+            verify(themeGuard, never()).require(any(), any(), any());
+        }
+
+        @Test
         void put_blankKey_isBadRequest_serviceNotReached() {
             client.mutateWith(mockJwt().jwt(j -> j.subject("alice")).authorities(authorities("ROLE_USER")))
                     .put().uri("/bff/user/preferences")
