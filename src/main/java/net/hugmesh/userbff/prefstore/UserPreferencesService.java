@@ -207,6 +207,10 @@ public class UserPreferencesService {
             return mode.value();
         }
         if (UNIVERSAL_THEME.equals(key)) {
+            // Empty clears the member's own pick: the domain's theme applies again.
+            if (v.isEmpty()) {
+                return "";
+            }
             String id = v.toLowerCase();
             if (!THEME_ID.matcher(id).matches()) {
                 throw ApiException.badRequest(key + " must be a theme id: lowercase letters, digits and hyphens");
