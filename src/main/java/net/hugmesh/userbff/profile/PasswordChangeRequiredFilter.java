@@ -24,7 +24,7 @@ import reactor.core.publisher.Mono;
 @Component
 public class PasswordChangeRequiredFilter implements WebFilter, Ordered {
 
-    static final Set<String> ALLOWED = Set.of("/bff/user/profile/password", "/bff/user/profile/password/required",
+    static final Set<String> ALLOWED = Set.of("/bff/user/profile/password", "/bff/user/profile/password/initial", "/bff/user/profile/password/required",
             "/bff/session", "/bff/me", "/bff/logout", "/bff/login");
     private static final long TTL_NANOS = Duration.ofSeconds(15).toNanos();
 
@@ -46,7 +46,7 @@ public class PasswordChangeRequiredFilter implements WebFilter, Ordered {
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         String path = exchange.getRequest().getPath().value();
         if (!path.startsWith("/bff/") || ALLOWED.contains(path)) {
-            if ("/bff/user/profile/password".equals(path)) {
+            if ("/bff/user/profile/password".equals(path) || "/bff/user/profile/password/initial".equals(path)) {
                 // the change itself clears the flag; drop the cached "required" so the next call is not refused
                 return ReactiveSecurityContextHolder.getContext().map(c -> c.getAuthentication())
                         .filter(a -> a != null && a.getPrincipal() instanceof Jwt)

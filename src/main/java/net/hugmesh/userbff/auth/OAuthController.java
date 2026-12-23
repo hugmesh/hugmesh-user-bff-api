@@ -81,7 +81,9 @@ public class OAuthController {
     private final String application;
     private final String redirectUri;
     private final boolean secureCookie;
+    private final String linkReturn;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public OAuthController(OAuthSettings settings, OAuthStateCodec codec,
                            OAuthIdentityClient identity, CasdoorLoginClient casdoorLogin,
                            OidcLoginCompletionService completion, AdminBffInternalClient adminBff,
@@ -89,7 +91,8 @@ public class OAuthController {
                            @Value("${app.bff.oidc.application:app-user-bff}") String application,
                            @Value("${app.bff.oidc.redirect-uri:https://hugmesh.net/login/callback}")
                            String redirectUri,
-                           @Value("${app.session.cookie.secure:true}") boolean secureCookie) {
+                           @Value("${app.session.cookie.secure:true}") boolean secureCookie,
+                           @Value("${app.bff.oauth.link-return:/}") String linkReturn) {
         this.settings = settings;
         this.codec = codec;
         this.identity = identity;
@@ -100,6 +103,16 @@ public class OAuthController {
         this.application = application;
         this.redirectUri = redirectUri;
         this.secureCookie = secureCookie;
+        this.linkReturn = linkReturn;
+    }
+
+    /** Without a link-return address: a linked account lands on the home page. */
+    OAuthController(OAuthSettings settings, OAuthStateCodec codec, OAuthIdentityClient identity,
+                    CasdoorLoginClient casdoorLogin, OidcLoginCompletionService completion,
+                    AdminBffInternalClient adminBff, CasdoorUserClient casdoorUsers, String application,
+                    String redirectUri, boolean secureCookie) {
+        this(settings, codec, identity, casdoorLogin, completion, adminBff, casdoorUsers, application,
+                redirectUri, secureCookie, "/");
     }
 
     @Operation(summary = "The sign-in providers this host's domain offers (empty while dark).")
@@ -151,9 +164,11 @@ public class OAuthController {
             return Mono.just(fail("unavailable", true));
         }
         OAuthStateCodec.State s = sealed.get();
-        Mono<ResponseEntity<Void>> leg = s.phase() == OAuthStateCodec.Phase.SIGNIN
-                ? signIn(p.get(), code, s, host, exchange)
-                : signUp(p.get(), code, host);
+        Mono<ResponseEntity<Void>> leg = switch (s.phase()) {
+            case SIGNIN -> signIn(p.get(), code, s, host, exchange);
+            case LINK -> link(p.get(), code, s, host);
+            case SIGNUP -> signUp(p.get(), code, host);
+        };
         return leg.onErrorResume(e -> {
             log.warn("[oauth] {} {} leg failed: {}", p.get().id(), s.phase(), e.toString());
             return Mono.just(fail("failed", true));
@@ -185,6 +200,45 @@ public class OAuthController {
                     ? toProvider(p, OAuthStateCodec.Phase.SIGNUP, host)
                     : fail("failed", true));
         };
+    }
+
+    /**
+     * LINK: a signed-in person adds this provider to their OWN account. The account name came out of the sealed state
+     * (written when they were signed in, at {@code /bff/user/linked-accounts/{provider}/start}), never from the
+     * request. The provider identity must be unused by every other account; an account that already holds a
+     * DIFFERENT identity for this provider is refused (unlink first). Ends at the page they came from with
+     * {@code ?link=ok|taken|exists|failed}.
+     */
+    private Mono<ResponseEntity<Void>> link(OAuthProvider p, String code, OAuthStateCodec.State s, String host) {
+        Optional<OAuthSettings.Client> client = settings.client(p);
+        if (client.isEmpty() || s.account() == null || s.account().isBlank()) {
+            return Mono.just(linkResult("failed"));
+        }
+        String field = p.casdoorUserField();
+        return identity.identify(p, client.get(), code, callbackUrl(host, p)).flatMap(who -> {
+            if (who.id() == null || who.id().isBlank()) {
+                return Mono.just(linkResult("failed"));
+            }
+            return casdoorUsers.usernameLinkedTo(field, who.id()).flatMap(owner -> {
+                if (owner.isPresent()) {
+                    return Mono.just(linkResult(owner.get().equals(s.account()) ? "ok" : "taken"));
+                }
+                return casdoorUsers.linkOf(s.account(), field).flatMap(have -> {
+                    if (have.isEmpty()) {
+                        return Mono.just(linkResult("failed"));
+                    }
+                    if (!have.get().isBlank()) {
+                        return Mono.just(linkResult("exists"));
+                    }
+                    return casdoorUsers.linkExistingUser(s.account(), field, who.id())
+                            .thenReturn(linkResult("ok"));
+                });
+            });
+        });
+    }
+
+    private ResponseEntity<Void> linkResult(String result) {
+        return redirect(linkReturn + (linkReturn.contains("?") ? "&" : "?") + "link=" + result, true);
     }
 
     /** SIGNUP: learn who this is, check the invite, create the linked account, then sign in. */
@@ -329,8 +383,19 @@ public class OAuthController {
     // ── the redirects ───────────────────────────────────────────────────────────────────
     private ResponseEntity<Void> toProvider(OAuthProvider p, OAuthStateCodec.Phase phase,
                                             String host) {
+        return toProvider(p, codec.issue(p, phase, application, host, settings.stateTtl()), host);
+    }
+
+    /** Start a LINK round trip for the signed-in {@code account}. Package-private: used by LinkedAccountController. */
+    ResponseEntity<Void> startLink(OAuthProvider p, String account, String host) {
+        if (!settings.allows(host, p) || !codec.available()) {
+            return fail("unavailable", false);
+        }
+        return toProvider(p, codec.issueLink(p, application, host, account, settings.stateTtl()), host);
+    }
+
+    private ResponseEntity<Void> toProvider(OAuthProvider p, OAuthStateCodec.State s, String host) {
         OAuthSettings.Client client = settings.client(p).orElseThrow();
-        OAuthStateCodec.State s = codec.issue(p, phase, application, host, settings.stateTtl());
         URI to = UriComponentsBuilder.fromUriString(client.authorize(p))
                 .queryParam("response_type", "code")
                 .queryParam("client_id", client.clientId())
