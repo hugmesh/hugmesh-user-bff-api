@@ -102,16 +102,9 @@ class UserPreferencesServiceTest {
         }
 
         @Test
-        void universalTheme_emptyClearsThePick() {
-            String key = UserPreferencesService.UNIVERSAL_THEME;
-            service.put("us-th3", key, "pride", "brandx").block();
-            assertThat(service.put("us-th3", key, "", "brandx").block()).containsEntry(key, "");
-        }
-
-        @Test
         void universalTheme_refusesAnythingThatIsNotAThemeId() {
             String key = UserPreferencesService.UNIVERSAL_THEME;
-            for (String bad : new String[] {"-x", "a b", "a/../b", "<script>", "x".repeat(65)}) {
+            for (String bad : new String[] {"", "-x", "a b", "a/../b", "<script>", "x".repeat(65)}) {
                 assertThatThrownBy(() -> service.put("us-th2", key, bad, "brandx").block())
                         .withFailMessage("should refuse [%s]", bad).isNotNull();
             }
