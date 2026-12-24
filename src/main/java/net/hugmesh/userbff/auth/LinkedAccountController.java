@@ -71,13 +71,16 @@ public class LinkedAccountController {
 
     @Operation(summary = "Add Google/Discord as a way to sign in: send the browser to the provider.")
     @GetMapping("/{provider}/start")
-    public ResponseEntity<Void> start(@PathVariable("provider") String provider,
-                                      @AuthenticationPrincipal Jwt jwt, ServerWebExchange exchange) {
-        Optional<OAuthProvider> p = OAuthProvider.byId(provider);
-        if (p.isEmpty()) {
-            throw ApiException.notFound("unknown provider");
-        }
-        return oauth.startLink(p.get(), ProfileController.usernameOf(jwt), OAuthController.host(exchange));
+    public Mono<ResponseEntity<Void>> start(@PathVariable("provider") String provider,
+                                            @AuthenticationPrincipal Jwt jwt, ServerWebExchange exchange) {
+        // Reactive return type: the observation filter needs a Publisher (a plain ResponseEntity gave a 500).
+        return Mono.defer(() -> {
+            Optional<OAuthProvider> p = OAuthProvider.byId(provider);
+            if (p.isEmpty()) {
+                return Mono.error(ApiException.notFound("unknown provider"));
+            }
+            return Mono.just(oauth.startLink(p.get(), ProfileController.usernameOf(jwt), OAuthController.host(exchange)));
+        });
     }
 
     @Operation(summary = "Turn a Google/Discord way of signing in off. The password stays.")
