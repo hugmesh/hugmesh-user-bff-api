@@ -448,16 +448,6 @@ public class ProfileService {
         return casdoor.changeEmail(username, newEmail);
     }
 
-    /** The first password of a provider-created account, then drop the must-change flag. */
-    public Mono<Void> setInitialPassword(String username, String newPassword) {
-        requireUsername(username);
-        if (newPassword == null || newPassword.isBlank()) {
-            return Mono.error(ApiException.badRequest("newPassword required"));
-        }
-        return casdoor.setInitialPassword(username, newPassword)
-                .then(Mono.defer(() -> casdoor.clearMustChangePassword(username)));
-    }
-
     /** Whether this account still has to choose its own password (admin-created, first sign-in). */
     public Mono<Boolean> mustChangePassword(String username) { return casdoor.mustChangePassword(username); }
 
