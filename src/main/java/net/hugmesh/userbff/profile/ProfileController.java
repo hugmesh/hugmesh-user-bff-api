@@ -303,7 +303,7 @@ public class ProfileController {
      * opaque IdP rejection, and beats silently addressing an account that is not the
      * caller's.
      */
-    public static String usernameOf(Jwt jwt) {
+    static String usernameOf(Jwt jwt) {
         String casdoorUsername = loginName(jwt.getClaimAsString(
                 CanonicalIdentityResolver.CLAIM_CASDOOR_USERNAME));
         if (casdoorUsername != null) {
@@ -349,23 +349,6 @@ public class ProfileController {
         return profiles.changePassword(jwt.getSubject(), usernameOf(jwt),
                         body.oldPassword(), body.newPassword())
                 .thenReturn(ack("password-change", profiles.casdoorEnabled()));
-    }
-
-    /** Body of the first-password call. */
-    public record InitialPasswordBody(@jakarta.validation.constraints.NotBlank String newPassword) {}
-
-    @Operation(summary = "Choose the first password of an account made from a Google/Discord sign-in (only while Casdoor's must-change flag holds).")
-    @PostMapping("/password/initial")
-    public Mono<Map<String, Object>> initialPassword(@AuthenticationPrincipal Jwt jwt,
-                                                     @jakarta.validation.Valid @RequestBody InitialPasswordBody body) {
-        String username = usernameOf(jwt);
-        return profiles.mustChangePassword(username).flatMap(required -> {
-            if (!Boolean.TRUE.equals(required)) {
-                return Mono.<Map<String, Object>>error(ApiException.conflict("this account already has its own password: use the change-password call"));
-            }
-            return profiles.setInitialPassword(username, body.newPassword())
-                    .thenReturn(ack("password-change", profiles.casdoorEnabled()));
-        });
     }
 
     @Operation(summary = "Does this account still have to choose its own password (first sign-in after an admin created it)?")

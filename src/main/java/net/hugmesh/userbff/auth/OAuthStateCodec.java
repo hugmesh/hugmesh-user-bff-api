@@ -32,15 +32,11 @@ public class OAuthStateCodec {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     /** Which leg a round trip is: sign in through Casdoor, or the invite check before it. */
-    public enum Phase { SIGNIN, SIGNUP, LINK }
+    public enum Phase { SIGNIN, SIGNUP }
 
     /** One round trip. {@code state} also satisfies Casdoor's application-name prefix check. */
     public record State(OAuthProvider provider, Phase phase, String state, String host,
-                        long expiresAtEpochSecond, String account) {
-        public State(OAuthProvider provider, Phase phase, String state, String host, long expiresAtEpochSecond) {
-            this(provider, phase, state, host, expiresAtEpochSecond, "");
-        }
-    }
+                        long expiresAtEpochSecond) {}
 
     private final BffCustodyCipher cipher;
     private final Clock clock;
@@ -70,17 +66,10 @@ public class OAuthStateCodec {
                 Instant.now(clock).plus(ttl).getEpochSecond());
     }
 
-    /** A LINK round trip: the signed-in account {@code account} adds {@code provider} (bound into the sealed state). */
-    public State issueLink(OAuthProvider provider, String application, String host, String account,
-                           java.time.Duration ttl) {
-        return new State(provider, Phase.LINK, newState(application), host,
-                Instant.now(clock).plus(ttl).getEpochSecond(), account);
-    }
-
     /** The cookie value for {@code s} (URL-safe base64, no characters a cookie forbids). */
     public String seal(State s) {
         String plain = String.join("|", PURPOSE, s.provider().id(), s.phase().name(), s.state(),
-                s.host(), Long.toString(s.expiresAtEpochSecond()), s.account() == null ? "" : s.account());
+                s.host(), Long.toString(s.expiresAtEpochSecond()));
         String std = cipher.encrypt(plain);
         return std.replace('+', '-').replace('/', '_').replace("=", "");
     }
@@ -100,7 +89,7 @@ public class OAuthStateCodec {
             return Optional.empty();
         }
         String[] f = plain.split("\\|", -1);
-        if (f.length != 7 || !PURPOSE.equals(f[0])) {
+        if (f.length != 6 || !PURPOSE.equals(f[0])) {
             return Optional.empty();
         }
         Optional<OAuthProvider> provider = OAuthProvider.byId(f[1]);
@@ -115,9 +104,6 @@ public class OAuthStateCodec {
         if (provider.isEmpty() || f[3].isBlank() || Instant.now(clock).getEpochSecond() > exp) {
             return Optional.empty();
         }
-        if ((phase == Phase.LINK) == f[6].isBlank()) {
-            return Optional.empty();   // a LINK state names its account; no other state does
-        }
-        return Optional.of(new State(provider.get(), phase, f[3], f[4], exp, f[6]));
+        return Optional.of(new State(provider.get(), phase, f[3], f[4], exp));
     }
 }

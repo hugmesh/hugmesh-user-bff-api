@@ -254,9 +254,6 @@ public class CasdoorUserClient {
             user.put("emailVerified", true);
         }
         user.put(linkField, providerId);
-        // An account made from a provider sign-in has no password the person chose: Casdoor's own flag holds every
-        // other call (PasswordChangeRequiredFilter) until they set one, so password sign-in always exists.
-        user.put("needUpdatePassword", true);
         return http.post()
                 .uri("/api/add-user")
                 .header(org.springframework.http.HttpHeaders.ACCEPT_LANGUAGE, CASDOOR_LANGUAGE)
@@ -315,46 +312,6 @@ public class CasdoorUserClient {
                 .bodyToMono(Map.class)
                 .flatMap(r -> requireOk("update-user(" + linkField + ")", username, r))
                 .then();
-    }
-
-    /** Remove a provider link (the user's field emptied; no other field touched). */
-    public Mono<Void> unlinkUser(String username, String linkField) {
-        return linkExistingUser(username, linkField, "");
-    }
-
-    /**
-     * The username whose {@code linkField} holds {@code providerId}, if any (a provider identity belongs to ONE
-     * account). Fail-closed: an error or an unreadable answer is an error, never "nobody", so a link is refused
-     * rather than risked.
-     */
-    @SuppressWarnings("unchecked")
-    public Mono<java.util.Optional<String>> usernameLinkedTo(String linkField, String providerId) {
-        if (http == null) {
-            return Mono.error(new IllegalStateException("Casdoor account reads disabled (casdoor.account.enabled=false)"));
-        }
-        return http.get()
-                .uri(uri -> uri.path("/api/get-users").queryParam("owner", organization)
-                        .queryParam("field", linkField).queryParam("value", providerId).build())
-                .retrieve().bodyToMono(Map.class)
-                .map(r -> ownerOf(r, linkField, providerId));
-    }
-
-    private static java.util.Optional<String> ownerOf(Map<?, ?> r, String linkField, String providerId) {
-        Object data = r == null ? null : r.get("data");
-        if (!(data instanceof java.util.List<?> users)) {
-            throw new IllegalStateException("get-users answered without a user list");
-        }
-        for (Object o : users) {
-            if (o instanceof Map<?, ?> u && providerId.equals(String.valueOf(u.get(linkField)))) {
-                return java.util.Optional.of(String.valueOf(u.get("name")));
-            }
-        }
-        return java.util.Optional.empty();
-    }
-
-    /** First password of an account made from a provider sign-in: no old password exists to ask for. */
-    public Mono<Void> setInitialPassword(String username, String newPassword) {
-        return changePassword(username, "", newPassword);
     }
 
     /** Casdoor's set-password expects form-encoding (live-verified); build the urlencoded body. */
