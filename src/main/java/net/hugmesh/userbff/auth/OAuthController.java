@@ -185,6 +185,18 @@ public class OAuthController {
                 .flatMap(result -> afterProviderLogin(result, pkce, p, host, exchange));
     }
 
+    /** Casdoor refused the provider login: an unknown account goes on to the invite leg, anything else is logged
+     *  (Casdoor's own message, trimmed; never the code) and answered with a plain failure. */
+    private Mono<ResponseEntity<Void>> providerLoginRefused(CasdoorLoginClient.CasdoorLoginResult result,
+                                                            OAuthProvider p, String host) {
+        if (result.unknownAccount()) {
+            return Mono.just(toProvider(p, OAuthStateCodec.Phase.SIGNUP, host));
+        }
+        String why = result.message() == null ? "" : result.message().replaceAll("[\\r\\n]+", " ");
+        log.warn("[oauth] {} SIGNIN refused by Casdoor: {}", p.id(), why.length() > 200 ? why.substring(0, 200) : why);
+        return Mono.just(fail("failed", true));
+    }
+
     /** What a Casdoor provider-login answer means for the browser. */
     private Mono<ResponseEntity<Void>> afterProviderLogin(CasdoorLoginClient.CasdoorLoginResult result,
                                                           Pkce pkce, OAuthProvider p, String host,
@@ -196,9 +208,7 @@ public class OAuthController {
             // own session, which this server-side call does not hold: send the person
             // to the password form, which runs MFA, instead of a half-signed-in state.
             case MFA_REQUIRED -> Mono.just(fail("mfa", true));
-            case ERROR -> Mono.just(result.unknownAccount()
-                    ? toProvider(p, OAuthStateCodec.Phase.SIGNUP, host)
-                    : fail("failed", true));
+            case ERROR -> providerLoginRefused(result, p, host);
         };
     }
 
