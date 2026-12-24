@@ -88,6 +88,22 @@ class CardsControllerTest {
         verify(federation).readBody("my-card");
     }
 
+    // ---------- list ----------
+
+    @Test
+    void list_showsOnlyCurrentCards_notSupersededOrDeletedVersions() {
+        var now = java.time.Instant.now();
+        var current = new UserModuleCard(2L, "u", "kept", "d", "h2", "{}", "internal", now, null);
+        var old = new UserModuleCard(1L, "u", "kept", "d", "h1", "{}", "internal", now, now);
+        when(federation.listMine()).thenReturn(reactor.core.publisher.Flux.just(current, old));
+
+        client.mutateWith(mockJwt().authorities(authorities("ROLE_USER")))
+                .get().uri("/bff/user/cards")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody().jsonPath("$.length()").isEqualTo(1).jsonPath("$[0].id").isEqualTo(2);
+    }
+
     // ---------- delete ----------
 
     @Test
