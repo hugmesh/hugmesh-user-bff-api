@@ -795,6 +795,38 @@
         }
       }
     },
+    "/bff/user/profile/password/initial" : {
+      "post" : {
+        "tags" : [ "Profile" ],
+        "summary" : "Choose the first password of an account made from a Google/Discord sign-in (only while Casdoor's must-change flag holds).",
+        "operationId" : "initialPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InitialPasswordBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/user/profile/email" : {
       "post" : {
         "tags" : [ "Profile" ],
@@ -2226,6 +2258,48 @@
         }
       }
     },
+    "/bff/user/linked-accounts" : {
+      "get" : {
+        "tags" : [ "linked-account-controller" ],
+        "summary" : "Which Google/Discord sign-in methods are linked to my account.",
+        "operationId" : "list_1",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/user/linked-accounts/{provider}/start" : {
+      "get" : {
+        "tags" : [ "linked-account-controller" ],
+        "summary" : "Add Google/Discord as a way to sign in: send the browser to the provider.",
+        "operationId" : "start",
+        "parameters" : [ {
+          "name" : "provider",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
     "/bff/user/internal/notification-preferences/{owner}" : {
       "get" : {
         "tags" : [ "Notification preferences (internal read)" ],
@@ -2985,7 +3059,7 @@
       "get" : {
         "tags" : [ "OAuth sign-in" ],
         "summary" : "Start a Google/Discord sign-in: seal the state cookie, redirect to the provider.",
-        "operationId" : "start",
+        "operationId" : "start_1",
         "parameters" : [ {
           "name" : "provider",
           "in" : "path",
@@ -3214,6 +3288,36 @@
           },
           "500" : {
             "description" : "Database error."
+          }
+        }
+      }
+    },
+    "/bff/user/linked-accounts/{provider}" : {
+      "delete" : {
+        "tags" : [ "linked-account-controller" ],
+        "summary" : "Turn a Google/Discord way of signing in off. The password stays.",
+        "operationId" : "unlink",
+        "parameters" : [ {
+          "name" : "provider",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -3769,6 +3873,16 @@
           },
           "newPassword" : {
             "maxLength" : 256,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        }
+      },
+      "InitialPasswordBody" : {
+        "required" : [ "newPassword" ],
+        "type" : "object",
+        "properties" : {
+          "newPassword" : {
             "minLength" : 1,
             "type" : "string"
           }
