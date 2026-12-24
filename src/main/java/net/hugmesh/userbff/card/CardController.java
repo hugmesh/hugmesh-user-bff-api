@@ -46,15 +46,8 @@ public class CardController {
     public Mono<ResponseEntity<String>> byHost(
             @RequestHeader(value = "X-Forwarded-Host", required = false) String forwardedHost,
             @RequestHeader(value = HttpHeaders.HOST, required = false) String host,
-            @RequestHeader(value = "X-Forwarded-Proto", required = false) String proto,
-            org.springframework.http.server.reactive.ServerHttpRequest request) {
-        // With forward-headers-strategy=framework (how every deployment runs) the server consumes
-        // X-Forwarded-Host: the header is gone and the visitor's host lives only in the request URI,
-        // while the Host header still names the gateway hop. Reading the headers alone made every
-        // vanity subdomain a 404. Prefer a surviving X-Forwarded-Host, then the URI host, then Host.
-        String uriHost = request.getURI().getHost();
-        String h = hostOnly(forwardedHost != null && !forwardedHost.isBlank() ? forwardedHost
-                : uriHost != null && !uriHost.isBlank() ? uriHost : host);
+            @RequestHeader(value = "X-Forwarded-Proto", required = false) String proto) {
+        String h = hostOnly(forwardedHost != null && !forwardedHost.isBlank() ? forwardedHost : host);
         String[] labels = h.split("\\.");
         if (labels.length < MIN_LABELS) {
             return Mono.just(notFound());

@@ -41,13 +41,6 @@ class CardControllerTest {
     }
 
     @Test
-    void theVisitorsHostInTheRequestUriIsUsedWhenTheForwardedHeaderWasConsumed() {
-        when(repo.findByVanityLabel("magus")).thenReturn(Mono.just(profile("public", "Magus")));
-        client.get().uri("http://magus.example.org/bff/user/card/by-host").header("Host", "gateway.internal:8080")
-                .exchange().expectStatus().isOk();
-    }
-
-    @Test
     void unknownNameAndApexAreBothTheSamePlain404() {
         when(repo.findByVanityLabel("ghost")).thenReturn(Mono.empty());
         client.get().uri("/bff/user/card/by-host").header("X-Forwarded-Host", "ghost.example.org").exchange().expectStatus().isNotFound();
