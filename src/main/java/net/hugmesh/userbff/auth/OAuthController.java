@@ -215,25 +215,30 @@ public class OAuthController {
             return Mono.just(linkResult("failed"));
         }
         String field = p.casdoorUserField();
-        return identity.identify(p, client.get(), code, callbackUrl(host, p)).flatMap(who -> {
-            if (who.id() == null || who.id().isBlank()) {
+        return identity.identify(p, client.get(), code, callbackUrl(host, p))
+                .flatMap(who -> linkIdentity(field, who.id(), s.account()));
+    }
+
+    /** The link leg once the provider says who this is: refuse a taken or already-linked slot, else write it. */
+    private Mono<ResponseEntity<Void>> linkIdentity(String field, String providerId, String account) {
+        if (providerId == null || providerId.isBlank()) {
+            return Mono.just(linkResult("failed"));
+        }
+        return casdoorUsers.usernameLinkedTo(field, providerId)
+                .flatMap(owner -> owner.isPresent()
+                        ? Mono.just(linkResult(owner.get().equals(account) ? "ok" : "taken"))
+                        : linkFreeIdentity(field, providerId, account));
+    }
+
+    private Mono<ResponseEntity<Void>> linkFreeIdentity(String field, String providerId, String account) {
+        return casdoorUsers.linkOf(account, field).flatMap(have -> {
+            if (have.isEmpty()) {
                 return Mono.just(linkResult("failed"));
             }
-            return casdoorUsers.usernameLinkedTo(field, who.id()).flatMap(owner -> {
-                if (owner.isPresent()) {
-                    return Mono.just(linkResult(owner.get().equals(s.account()) ? "ok" : "taken"));
-                }
-                return casdoorUsers.linkOf(s.account(), field).flatMap(have -> {
-                    if (have.isEmpty()) {
-                        return Mono.just(linkResult("failed"));
-                    }
-                    if (!have.get().isBlank()) {
-                        return Mono.just(linkResult("exists"));
-                    }
-                    return casdoorUsers.linkExistingUser(s.account(), field, who.id())
-                            .thenReturn(linkResult("ok"));
-                });
-            });
+            if (!have.get().isBlank()) {
+                return Mono.just(linkResult("exists"));
+            }
+            return casdoorUsers.linkExistingUser(account, field, providerId).thenReturn(linkResult("ok"));
         });
     }
 

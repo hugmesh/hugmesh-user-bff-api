@@ -336,18 +336,20 @@ public class CasdoorUserClient {
                 .uri(uri -> uri.path("/api/get-users").queryParam("owner", organization)
                         .queryParam("field", linkField).queryParam("value", providerId).build())
                 .retrieve().bodyToMono(Map.class)
-                .map(r -> {
-                    Object data = r == null ? null : r.get("data");
-                    if (!(data instanceof java.util.List<?> users)) {
-                        throw new IllegalStateException("get-users answered without a user list");
-                    }
-                    for (Object o : users) {
-                        if (o instanceof Map<?, ?> u && providerId.equals(String.valueOf(u.get(linkField)))) {
-                            return java.util.Optional.of(String.valueOf(u.get("name")));
-                        }
-                    }
-                    return java.util.Optional.<String>empty();
-                });
+                .map(r -> ownerOf(r, linkField, providerId));
+    }
+
+    private static java.util.Optional<String> ownerOf(Map<?, ?> r, String linkField, String providerId) {
+        Object data = r == null ? null : r.get("data");
+        if (!(data instanceof java.util.List<?> users)) {
+            throw new IllegalStateException("get-users answered without a user list");
+        }
+        for (Object o : users) {
+            if (o instanceof Map<?, ?> u && providerId.equals(String.valueOf(u.get(linkField)))) {
+                return java.util.Optional.of(String.valueOf(u.get("name")));
+            }
+        }
+        return java.util.Optional.empty();
     }
 
     /** First password of an account made from a provider sign-in: no old password exists to ask for. */
