@@ -21,9 +21,7 @@ public enum OAuthProvider {
             "https://openidconnect.googleapis.com/v1/userinfo",
             "openid email profile"),
 
-    // Casdoor has no Discord provider type, only the generic "Custom" one, and for a Custom provider it looks the
-    // person up in the user field `custom`. A link kept anywhere else is never found at sign-in.
-    DISCORD("discord", "discord", "custom",
+    DISCORD("discord", "discord", "discord",
             "https://discord.com/oauth2/authorize",
             "https://discord.com/api/oauth2/token",
             "https://discord.com/api/users/@me",

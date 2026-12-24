@@ -253,11 +253,11 @@ class OAuthControllerTest {
         when(identity.identify(eq(OAuthProvider.DISCORD), any(), eq("second"), anyString()))
                 .thenReturn(Mono.just(new OAuthIdentityClient.Identity("777", "", "bob.two")));
         when(adminBff.invite("discord", "bob.two")).thenReturn(Mono.just(INVITED));
-        when(casdoorUsers.linkOf("bob_two", "custom")).thenReturn(Mono.just(Optional.empty()));
+        when(casdoorUsers.linkOf("bob_two", "discord")).thenReturn(Mono.just(Optional.empty()));
         when(casdoorUsers.addLinkedUser(anyString(), anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(Mono.empty());
         callback(c, "discord", up, "second");
-        verify(casdoorUsers).addLinkedUser("bob_two", "bob.two", "", "custom", "777");
+        verify(casdoorUsers).addLinkedUser("bob_two", "bob.two", "", "discord", "777");
     }
 
     @Test
@@ -289,7 +289,7 @@ class OAuthControllerTest {
         when(identity.identify(any(), any(), anyString(), anyString()))
                 .thenReturn(Mono.just(new OAuthIdentityClient.Identity("777", "", "bob")));
         when(adminBff.invite("discord", "bob")).thenReturn(Mono.just(INVITED));
-        when(casdoorUsers.linkOf("bob", "custom")).thenReturn(Mono.just(Optional.empty()));
+        when(casdoorUsers.linkOf("bob", "discord")).thenReturn(Mono.just(Optional.empty()));
         when(casdoorUsers.addLinkedUser(anyString(), anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(Mono.error(new CasdoorUserClient.AlreadyExistsException(
                         "identity provider refused add-user: The user: hugmesh/bob already exists")));
@@ -305,7 +305,7 @@ class OAuthControllerTest {
         when(identity.identify(any(), any(), anyString(), anyString()))
                 .thenReturn(Mono.just(new OAuthIdentityClient.Identity("777", "", "bob")));
         when(adminBff.invite("discord", "bob")).thenReturn(Mono.just(INVITED));
-        when(casdoorUsers.linkOf("bob", "custom")).thenReturn(Mono.just(Optional.empty()));
+        when(casdoorUsers.linkOf("bob", "discord")).thenReturn(Mono.just(Optional.empty()));
         when(casdoorUsers.addLinkedUser(anyString(), anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(Mono.error(new RuntimeException(
                         "the user already exists, or does not exist: either way this is not typed")));
@@ -397,7 +397,7 @@ class OAuthControllerTest {
                 .thenReturn(Mono.just(new OAuthIdentityClient.Identity("777", "", "carol")));
         when(adminBff.invite("discord", "carol")).thenReturn(Mono.just(INVITED));
         // "carol" exists and holds no link: a stranger with that Discord name must not get it
-        when(casdoorUsers.linkOf("carol", "custom")).thenReturn(Mono.just(Optional.of("")));
+        when(casdoorUsers.linkOf("carol", "discord")).thenReturn(Mono.just(Optional.of("")));
         assertThat(location(callback(c, "discord", up, "second"))).isEqualTo("/login?oauth=taken");
         verify(casdoorUsers, never()).linkExistingUser(anyString(), anyString(), anyString());
         verify(casdoorUsers, never()).addLinkedUser(anyString(), anyString(), anyString(),
@@ -419,11 +419,11 @@ class OAuthControllerTest {
         Started up = discordPerson(c, "777", "bob.two");
         when(adminBff.invite("discord", "777"))
                 .thenReturn(Mono.just(new AdminBffInternalClient.Invite(true, "bob")));
-        when(casdoorUsers.linkOf("bob", "custom")).thenReturn(Mono.just(Optional.of("")));
-        when(casdoorUsers.linkExistingUser("bob", "custom", "777")).thenReturn(Mono.empty());
+        when(casdoorUsers.linkOf("bob", "discord")).thenReturn(Mono.just(Optional.of("")));
+        when(casdoorUsers.linkExistingUser("bob", "discord", "777")).thenReturn(Mono.empty());
         assertThat(location(callback(c, "discord", up, "second")))
                 .startsWith(OAuthProvider.DISCORD.authorizeUrl());
-        verify(casdoorUsers).linkExistingUser("bob", "custom", "777");
+        verify(casdoorUsers).linkExistingUser("bob", "discord", "777");
         // the id answered, so the changeable username is never consulted
         verify(adminBff, never()).invite("discord", "bob.two");
     }
