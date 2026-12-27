@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +36,9 @@ import java.util.Optional;
  *
  * <p>The password is never touched here and cannot be removed: an account made from a provider sign-in is held by
  * Casdoor's must-change flag until its owner chooses a password ({@code POST /bff/user/profile/password/initial}),
- * so every account that can use the rest of the API has one.
+ * so every account that can use the rest of the API should have one. The unlink still checks it
+ * (hugmesh-generator#1669): turning off the last way to sign in is refused until the member sets a password, so an
+ * account made before that flag existed, or one whose password was cleared, is never locked out.
  */
 @RestController
 @RequestMapping("/bff/user/linked-accounts")
@@ -52,21 +55,26 @@ public class LinkedAccountController {
         this.casdoor = casdoor;
     }
 
-    @Operation(summary = "Which Google/Discord sign-in methods are linked to my account.")
+    @Operation(summary = "Which Google/Discord sign-in methods are linked to my account, whether a password is set, "
+            + "and which methods can be turned off without leaving no way to sign in.")
     @GetMapping
     public Mono<Map<String, Object>> list(@AuthenticationPrincipal Jwt jwt, ServerWebExchange exchange) {
         String username = ProfileController.usernameOf(jwt);
         List<OAuthProvider> offered = settings.providersFor(OAuthController.host(exchange));
-        return reactor.core.publisher.Flux.fromIterable(offered)
-                .concatMap(p -> casdoor.linkOf(username, p.casdoorUserField())
-                        .map(l -> Map.<String, Object>of("provider", p.id(),
-                                "linked", l.map(v -> !v.isBlank()).orElse(false))))
-                .collectList()
-                .map(methods -> {
-                    Map<String, Object> out = new LinkedHashMap<>();
-                    out.put("methods", methods);
-                    return out;
-                });
+        return casdoor.signInState(username, LINK_FIELDS).map(st -> {
+            List<Map<String, Object>> methods = new ArrayList<>();
+            for (OAuthProvider p : offered) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("provider", p.id());
+                m.put("linked", st.linked(p.casdoorUserField()));
+                m.put("canTurnOff", st.linked(p.casdoorUserField()) && hasAnotherWayIn(st, p, offered));
+                methods.add(m);
+            }
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("methods", methods);
+            out.put("passwordSet", st.passwordSet());
+            return out;
+        });
     }
 
     @Operation(summary = "Add Google/Discord as a way to sign in: send the browser to the provider.")
@@ -83,15 +91,48 @@ public class LinkedAccountController {
         });
     }
 
-    @Operation(summary = "Turn a Google/Discord way of signing in off. The password stays.")
+    @Operation(summary = "Turn a Google/Discord way of signing in off. Refused (409) when it is the last way to sign "
+            + "in: the member sets a password first.")
     @DeleteMapping("/{provider}")
     public Mono<Map<String, Object>> unlink(@PathVariable("provider") String provider,
-                                            @AuthenticationPrincipal Jwt jwt) {
+                                            @AuthenticationPrincipal Jwt jwt, ServerWebExchange exchange) {
         Optional<OAuthProvider> p = OAuthProvider.byId(provider);
         if (p.isEmpty()) {
             return Mono.error(ApiException.notFound("unknown provider"));
         }
-        return casdoor.unlinkUser(ProfileController.usernameOf(jwt), p.get().casdoorUserField())
-                .thenReturn(Map.<String, Object>of("provider", p.get().id(), "linked", false));
+        String username = ProfileController.usernameOf(jwt);
+        List<OAuthProvider> offered = settings.providersFor(OAuthController.host(exchange));
+        String field = p.get().casdoorUserField();
+        // One read decides; a read that fails is an error, never "go ahead" (fail closed).
+        return casdoor.signInState(username, LINK_FIELDS).flatMap(st -> {
+            if (!st.linked(field)) {
+                return Mono.just(Map.<String, Object>of("provider", p.get().id(), "linked", false));
+            }
+            if (!hasAnotherWayIn(st, p.get(), offered)) {
+                return Mono.<Map<String, Object>>error(ApiException.conflict(LAST_WAY_IN));
+            }
+            return casdoor.unlinkUser(username, field)
+                    .thenReturn(Map.<String, Object>of("provider", p.get().id(), "linked", false));
+        });
+    }
+
+    /** Said when an unlink is refused; the UI shows its own words for the 409. */
+    static final String LAST_WAY_IN =
+            "this is your last way to sign in: set a password first, then turn it off";
+
+    /** Every Casdoor field a provider link lives in (read once per call). */
+    static final List<String> LINK_FIELDS =
+            java.util.Arrays.stream(OAuthProvider.values()).map(OAuthProvider::casdoorUserField).toList();
+
+    /**
+     * Whether {@code st} keeps a way to sign in once {@code removing} is gone: a password, or another provider that
+     * is linked AND offered on this host (a link the host does not offer cannot be used to sign in here).
+     */
+    static boolean hasAnotherWayIn(CasdoorUserClient.SignInState st, OAuthProvider removing,
+                                   List<OAuthProvider> offered) {
+        if (st.passwordSet()) {
+            return true;
+        }
+        return offered.stream().anyMatch(o -> o != removing && st.linked(o.casdoorUserField()));
     }
 }

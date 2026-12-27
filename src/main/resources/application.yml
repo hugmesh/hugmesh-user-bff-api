@@ -261,6 +261,10 @@ app:
       enabled: "${APP_BFF_OAUTH_ENABLED:false}"
       state-ttl: "${APP_BFF_OAUTH_STATE_TTL:PT10M}"
       domain-methods: "${APP_BFF_OAUTH_DOMAIN_METHODS:}"
+      # Where a member lands after adding Google/Discord to their own account
+      # (/bff/user/linked-accounts/{provider}/start), with ?link=ok|taken|exists|failed|unavailable.
+      # The user console's Sign-in methods page reads that and says what happened.
+      link-return: "${APP_BFF_OAUTH_LINK_RETURN:/user/sign-in-methods}"
       google:
         client-id: "${APP_BFF_OAUTH_GOOGLE_CLIENT_ID:}"
         client-secret: "${APP_BFF_OAUTH_GOOGLE_CLIENT_SECRET:}"

@@ -2261,7 +2261,7 @@
     "/bff/user/linked-accounts" : {
       "get" : {
         "tags" : [ "linked-account-controller" ],
-        "summary" : "Which Google/Discord sign-in methods are linked to my account.",
+        "summary" : "Which Google/Discord sign-in methods are linked to my account, whether a password is set, and which methods can be turned off without leaving no way to sign in.",
         "operationId" : "list_1",
         "responses" : {
           "200" : {
@@ -3295,7 +3295,7 @@
     "/bff/user/linked-accounts/{provider}" : {
       "delete" : {
         "tags" : [ "linked-account-controller" ],
-        "summary" : "Turn a Google/Discord way of signing in off. The password stays.",
+        "summary" : "Turn a Google/Discord way of signing in off. Refused (409) when it is the last way to sign in: the member sets a password first.",
         "operationId" : "unlink",
         "parameters" : [ {
           "name" : "provider",
