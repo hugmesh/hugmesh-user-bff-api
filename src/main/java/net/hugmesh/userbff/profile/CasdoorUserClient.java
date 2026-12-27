@@ -325,6 +325,15 @@ public class CasdoorUserClient {
 
     /** What {@link #signInState} read: a password is set, and each link field's value ("" when not linked). */
     public record SignInState(boolean passwordSet, Map<String, String> links) {
+        public SignInState {
+            links = links == null ? Map.of() : Map.copyOf(links);
+        }
+
+        @Override
+        public Map<String, String> links() {
+            return Map.copyOf(links);
+        }
+
         public boolean linked(String linkField) {
             String v = links.get(linkField);
             return v != null && !v.isBlank();
