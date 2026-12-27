@@ -4,7 +4,10 @@ import org.springframework.data.r2dbc.repository.Modifying;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.repository.reactive.ReactiveCrudRepository;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+
+import java.util.Collection;
 
 /**
  * Reactive (R2DBC) store for {@code user_profile} — keyed by the owner
@@ -170,4 +173,22 @@ public interface UserProfileR2dbcRepository extends ReactiveCrudRepository<UserP
     @Query(ASSIGN_AVATAR_REF_UNSCOPED)
     Mono<Long> assignAvatarRefUnscoped(@Param("userId") String userId,
                                        @Param("avatarRef") String avatarRef);
+
+    // ---- MEMBER DIRECTORY CARDS (hugmesh-generator#1565, phase 1) ----
+
+    /**
+     * The card fields of many owners at once, for the member directory's rows. Only what a card shows is
+     * read: the pixels, the Matrix media URL, gender and time zone come back as NULL, and the content type
+     * only when pixels are stored, so "has a picture" can be told without reading it. The owners are
+     * subjects admin-bff already scoped to the caller's domain.
+     */
+    String DIRECTORY_CARDS =
+            "SELECT user_id, NULL AS gender, pronouns, NULL AS timezone, display_name, visibility, "
+            + "vanity_subdomain_enabled, vanity_username, screen_reader_name, NULL AS avatar_url, "
+            + "NULL AS avatar_body, "
+            + "CASE WHEN avatar_body IS NULL THEN NULL ELSE avatar_content_type END AS avatar_content_type, "
+            + "avatar_ref, domain, updated_at FROM user_profile WHERE user_id IN (:userIds)";
+
+    @Query(DIRECTORY_CARDS)
+    Flux<UserProfileEntity> findDirectoryCards(@Param("userIds") Collection<String> userIds);
 }
