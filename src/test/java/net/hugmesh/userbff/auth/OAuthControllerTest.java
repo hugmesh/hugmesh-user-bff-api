@@ -529,4 +529,108 @@ class OAuthControllerTest {
         assertThat(set).anyMatch(h -> h.contains("bff_session_1") && h.contains("HttpOnly")
                 && h.contains("SameSite=Lax"));
     }
+
+    // ── the link leg (hugmesh-generator#1669): a signed-in member adds a provider to their OWN account ──
+    OAuthController controller() {
+        return new OAuthController(OAuthPiecesTest.settings(true, HOST + "=password,google,discord"), codec,
+                identity, casdoorLogin, completion, adminBff, casdoorUsers, "app-user-bff",
+                "https://hugmesh.net/login/callback", true);
+    }
+
+    /** What /bff/user/linked-accounts/{provider}/start seals for the signed-in {@code account}. */
+    Started linking(OAuthProvider p, String account) {
+        OAuthStateCodec.State st = codec.issueLink(p, "app-user-bff", HOST, account, Duration.ofMinutes(10));
+        return new Started(codec.seal(st), null, st.state());
+    }
+
+    void providerSays(OAuthProvider p, String id) {
+        when(identity.identify(eq(p), any(), eq("lcode"), eq("https://mesh.example/bff/oauth/" + p.id() + "/callback")))
+                .thenReturn(Mono.just(new OAuthIdentityClient.Identity(id, "", "")));
+    }
+
+    @Test
+    void aFreeIdentityIsLinkedToTheSignedInAccount_andLandsOnSignInMethods() {
+        providerSays(OAuthProvider.GOOGLE, "sub-9");
+        when(casdoorUsers.usernameLinkedTo("google", "sub-9")).thenReturn(Mono.just(Optional.empty()));
+        when(casdoorUsers.linkOf("alice", "google")).thenReturn(Mono.just(Optional.of("")));
+        when(casdoorUsers.linkExistingUser("alice", "google", "sub-9")).thenReturn(Mono.empty());
+        EntityExchangeResult<byte[]> r = callback(live(), "google", linking(OAuthProvider.GOOGLE, "alice"), "lcode");
+        assertThat(location(r)).isEqualTo("/user/sign-in-methods?link=ok");
+        verify(casdoorUsers).linkExistingUser("alice", "google", "sub-9");
+        verifyNoInteractions(casdoorLogin, adminBff, completion);
+    }
+
+    @Test
+    void discordIsLinkedInTheFieldCasdoorMatches() {
+        providerSays(OAuthProvider.DISCORD, "777");
+        when(casdoorUsers.usernameLinkedTo("custom", "777")).thenReturn(Mono.just(Optional.empty()));
+        when(casdoorUsers.linkOf("alice", "custom")).thenReturn(Mono.just(Optional.of("")));
+        when(casdoorUsers.linkExistingUser("alice", "custom", "777")).thenReturn(Mono.empty());
+        assertThat(location(callback(live(), "discord", linking(OAuthProvider.DISCORD, "alice"), "lcode")))
+                .isEqualTo("/user/sign-in-methods?link=ok");
+        verify(casdoorUsers).linkExistingUser("alice", "custom", "777");
+    }
+
+    @Test
+    void anIdentityOfAnotherAccountIsTaken_andNothingIsWritten() {
+        providerSays(OAuthProvider.GOOGLE, "sub-9");
+        when(casdoorUsers.usernameLinkedTo("google", "sub-9")).thenReturn(Mono.just(Optional.of("mallory")));
+        assertThat(location(callback(live(), "google", linking(OAuthProvider.GOOGLE, "alice"), "lcode")))
+                .isEqualTo("/user/sign-in-methods?link=taken");
+        verify(casdoorUsers, never()).linkExistingUser(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void anIdentityAlreadyMineIsOk_andNothingIsWritten() {
+        providerSays(OAuthProvider.GOOGLE, "sub-9");
+        when(casdoorUsers.usernameLinkedTo("google", "sub-9")).thenReturn(Mono.just(Optional.of("alice")));
+        assertThat(location(callback(live(), "google", linking(OAuthProvider.GOOGLE, "alice"), "lcode")))
+                .isEqualTo("/user/sign-in-methods?link=ok");
+        verify(casdoorUsers, never()).linkExistingUser(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void anAccountHoldingAnotherIdentityIsToldToTurnItOffFirst() {
+        providerSays(OAuthProvider.GOOGLE, "sub-9");
+        when(casdoorUsers.usernameLinkedTo("google", "sub-9")).thenReturn(Mono.just(Optional.empty()));
+        when(casdoorUsers.linkOf("alice", "google")).thenReturn(Mono.just(Optional.of("sub-old")));
+        assertThat(location(callback(live(), "google", linking(OAuthProvider.GOOGLE, "alice"), "lcode")))
+                .isEqualTo("/user/sign-in-methods?link=exists");
+        verify(casdoorUsers, never()).linkExistingUser(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void aFailedOwnerLookupIsAFailure_neverALink() {
+        providerSays(OAuthProvider.GOOGLE, "sub-9");
+        when(casdoorUsers.usernameLinkedTo("google", "sub-9")).thenReturn(Mono.error(new IllegalStateException("down")));
+        assertThat(location(callback(live(), "google", linking(OAuthProvider.GOOGLE, "alice"), "lcode")))
+                .isEqualTo("/user/sign-in-methods?link=failed");
+        verify(casdoorUsers, never()).linkExistingUser(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void aProviderAnswerWithNoIdIsAFailedLink() {
+        providerSays(OAuthProvider.GOOGLE, "");
+        assertThat(location(callback(live(), "google", linking(OAuthProvider.GOOGLE, "alice"), "lcode")))
+                .isEqualTo("/user/sign-in-methods?link=failed");
+        verifyNoInteractions(casdoorLogin);
+        verify(casdoorUsers, never()).linkExistingUser(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void startLink_sealsTheAccount_andGoesToTheProvider() {
+        var r = controller().startLink(OAuthProvider.GOOGLE, "alice", HOST);
+        assertThat(r.getHeaders().getLocation().toString()).startsWith(OAuthProvider.GOOGLE.authorizeUrl() + "?");
+        String setCookie = r.getHeaders().getFirst("Set-Cookie");
+        String cookie = setCookie.substring(setCookie.indexOf('=') + 1, setCookie.indexOf(';'));
+        OAuthStateCodec.State st = codec.open(cookie).orElseThrow();
+        assertThat(st.phase()).isEqualTo(OAuthStateCodec.Phase.LINK);
+        assertThat(st.account()).isEqualTo("alice");
+    }
+
+    @Test
+    void startLink_whereTheProviderIsNotOffered_goesBackToSignInMethods() {
+        var r = controller().startLink(OAuthProvider.GOOGLE, "alice", "other.example");
+        assertThat(r.getHeaders().getLocation().toString()).isEqualTo("/user/sign-in-methods?link=unavailable");
+    }
 }

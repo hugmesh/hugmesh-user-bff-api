@@ -240,4 +240,43 @@ class CasdoorUserClientTest {
         String body = rec.bodies.get(rec.requests.indexOf(write));
         assertThat(body).contains("\"needUpdatePassword\":false").contains("\"keep\":\"x\"").doesNotContain("must_change_password");
     }
+
+    // ── signInState (hugmesh-generator#1669): one read decides whether a way to sign in may be removed ──
+    @Test
+    void signInState_readsTheMaskedPasswordAndEachLinkField() {
+        Recorder rec = new Recorder();
+        rec.responseJson = "{\"status\":\"ok\",\"data\":{\"name\":\"alice\",\"password\":\"***\","
+                + "\"google\":\"g-1\",\"custom\":\"\"}}";
+        CasdoorUserClient.SignInState st = live(rec).signInState("alice", List.of("google", "custom")).block();
+        assertThat(st.passwordSet()).isTrue();
+        assertThat(st.linked("google")).isTrue();
+        assertThat(st.linked("custom")).isFalse();
+        assertThat(rec.requests.get(0).url().getPath()).endsWith("/api/get-user");
+        assertThat(rec.requests.get(0).url().getQuery()).contains("id=hugmesh/alice");
+    }
+
+    @Test
+    void signInState_anEmptyPasswordIsNoPassword() {
+        Recorder rec = new Recorder();
+        rec.responseJson = "{\"status\":\"ok\",\"data\":{\"name\":\"bob\",\"password\":\"\",\"google\":\"g-2\"}}";
+        CasdoorUserClient.SignInState st = live(rec).signInState("bob", List.of("google", "custom")).block();
+        assertThat(st.passwordSet()).isFalse();
+        assertThat(st.linked("google")).isTrue();
+        assertThat(st.linked("custom")).isFalse();
+    }
+
+    @Test
+    void signInState_anUnknownAccountHasNoWayIn() {
+        Recorder rec = new Recorder();
+        rec.responseJson = "{\"status\":\"ok\",\"data\":null}";
+        CasdoorUserClient.SignInState st = live(rec).signInState("nobody", List.of("google")).block();
+        assertThat(st.passwordSet()).isFalse();
+        assertThat(st.linked("google")).isFalse();
+    }
+
+    @Test
+    void signInState_darkIsAnError_neverAGuess() {
+        assertThatThrownBy(() -> new CasdoorUserClient(null, "hugmesh").signInState("alice", List.of("google")).block())
+                .isInstanceOf(IllegalStateException.class);
+    }
 }

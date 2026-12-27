@@ -292,6 +292,55 @@ public class CasdoorUserClient {
     }
 
     /**
+     * The ways {@code username} can sign in, from ONE {@code get-user} read: whether a password is set, and what each
+     * of {@code linkFields} holds. Casdoor masks a set password as {@code "***"} and leaves an unset one empty, so the
+     * password itself is never seen here. An unknown account is an empty state (no password, nothing linked). Dark is
+     * an error, like {@link #linkOf}: a caller that would remove a way in must not guess.
+     */
+    public Mono<SignInState> signInState(String username, java.util.Collection<String> linkFields) {
+        if (http == null) {
+            return Mono.error(new IllegalStateException(
+                    "Casdoor account reads disabled (casdoor.account.enabled=false)"));
+        }
+        return http.get()
+                .uri(uri -> uri.path("/api/get-user").queryParam("id", organization + "/" + username).build())
+                .retrieve()
+                .bodyToMono(Map.class)
+                .map(r -> signInStateOf(r, linkFields));
+    }
+
+    private static SignInState signInStateOf(Map<?, ?> r, java.util.Collection<String> linkFields) {
+        Object data = r == null ? null : r.get("data");
+        Map<String, String> links = new LinkedHashMap<>();
+        if (!(data instanceof Map<?, ?> user) || user.isEmpty()) {
+            return new SignInState(false, links);
+        }
+        for (String f : linkFields) {
+            Object v = user.get(f);
+            links.put(f, v == null ? "" : v.toString());
+        }
+        Object pw = user.get("password");
+        return new SignInState(pw != null && !pw.toString().isEmpty(), links);
+    }
+
+    /** What {@link #signInState} read: a password is set, and each link field's value ("" when not linked). */
+    public record SignInState(boolean passwordSet, Map<String, String> links) {
+        public SignInState {
+            links = links == null ? Map.of() : Map.copyOf(links);
+        }
+
+        @Override
+        public Map<String, String> links() {
+            return Map.copyOf(links);
+        }
+
+        public boolean linked(String linkField) {
+            String v = links.get(linkField);
+            return v != null && !v.isBlank();
+        }
+    }
+
+    /**
      * Link an EXISTING account to a provider id: {@code update-user} with
      * {@code columns=<linkField>}, so no other field is touched (the {@link #changeEmail}
      * pattern). Only ever called for the account an invite NAMES (provisioning wrote that

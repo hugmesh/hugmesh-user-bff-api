@@ -70,6 +70,8 @@ public class OAuthController {
     static final String LOGIN = "/login";
     /** Where a completed sign-in lands. */
     static final String HOME = "/";
+    /** Where a member lands after adding a provider to their own account: the user console's Sign-in methods page. */
+    static final String LINK_RETURN = "/user/sign-in-methods";
 
     private final OAuthSettings settings;
     private final OAuthStateCodec codec;
@@ -92,7 +94,7 @@ public class OAuthController {
                            @Value("${app.bff.oidc.redirect-uri:https://hugmesh.net/login/callback}")
                            String redirectUri,
                            @Value("${app.session.cookie.secure:true}") boolean secureCookie,
-                           @Value("${app.bff.oauth.link-return:/}") String linkReturn) {
+                           @Value("${app.bff.oauth.link-return:" + LINK_RETURN + "}") String linkReturn) {
         this.settings = settings;
         this.codec = codec;
         this.identity = identity;
@@ -106,13 +108,13 @@ public class OAuthController {
         this.linkReturn = linkReturn;
     }
 
-    /** Without a link-return address: a linked account lands on the home page. */
+    /** Without a link-return address: a linked account lands on the Sign-in methods page. */
     OAuthController(OAuthSettings settings, OAuthStateCodec codec, OAuthIdentityClient identity,
                     CasdoorLoginClient casdoorLogin, OidcLoginCompletionService completion,
                     AdminBffInternalClient adminBff, CasdoorUserClient casdoorUsers, String application,
                     String redirectUri, boolean secureCookie) {
         this(settings, codec, identity, casdoorLogin, completion, adminBff, casdoorUsers, application,
-                redirectUri, secureCookie, "/");
+                redirectUri, secureCookie, LINK_RETURN);
     }
 
     @Operation(summary = "The sign-in providers this host's domain offers (empty while dark).")
@@ -171,7 +173,8 @@ public class OAuthController {
         };
         return leg.onErrorResume(e -> {
             log.warn("[oauth] {} {} leg failed: {}", p.get().id(), s.phase(), e.toString());
-            return Mono.just(fail("failed", true));
+            // A member who was adding a provider is signed in: back to their page, not the sign-in form.
+            return Mono.just(s.phase() == OAuthStateCodec.Phase.LINK ? linkResult("failed") : fail("failed", true));
         });
     }
 
@@ -404,7 +407,8 @@ public class OAuthController {
     /** Start a LINK round trip for the signed-in {@code account}. Package-private: used by LinkedAccountController. */
     ResponseEntity<Void> startLink(OAuthProvider p, String account, String host) {
         if (!settings.allows(host, p) || !codec.available()) {
-            return fail("unavailable", false);
+            // A signed-in member goes back to the page they came from, not to the sign-in form.
+            return redirect(linkReturn + (linkReturn.contains("?") ? "&" : "?") + "link=unavailable", false);
         }
         return toProvider(p, codec.issueLink(p, application, host, account, settings.stateTtl()), host);
     }
