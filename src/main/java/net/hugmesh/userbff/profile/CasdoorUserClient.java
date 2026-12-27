@@ -306,19 +306,21 @@ public class CasdoorUserClient {
                 .uri(uri -> uri.path("/api/get-user").queryParam("id", organization + "/" + username).build())
                 .retrieve()
                 .bodyToMono(Map.class)
-                .map(r -> {
-                    Object data = r == null ? null : r.get("data");
-                    Map<String, String> links = new LinkedHashMap<>();
-                    if (!(data instanceof Map<?, ?> user) || user.isEmpty()) {
-                        return new SignInState(false, links);
-                    }
-                    for (String f : linkFields) {
-                        Object v = user.get(f);
-                        links.put(f, v == null ? "" : v.toString());
-                    }
-                    Object pw = user.get("password");
-                    return new SignInState(pw != null && !pw.toString().isEmpty(), links);
-                });
+                .map(r -> signInStateOf(r, linkFields));
+    }
+
+    private static SignInState signInStateOf(Map<?, ?> r, java.util.Collection<String> linkFields) {
+        Object data = r == null ? null : r.get("data");
+        Map<String, String> links = new LinkedHashMap<>();
+        if (!(data instanceof Map<?, ?> user) || user.isEmpty()) {
+            return new SignInState(false, links);
+        }
+        for (String f : linkFields) {
+            Object v = user.get(f);
+            links.put(f, v == null ? "" : v.toString());
+        }
+        Object pw = user.get("password");
+        return new SignInState(pw != null && !pw.toString().isEmpty(), links);
     }
 
     /** What {@link #signInState} read: a password is set, and each link field's value ("" when not linked). */

@@ -61,20 +61,23 @@ public class LinkedAccountController {
     public Mono<Map<String, Object>> list(@AuthenticationPrincipal Jwt jwt, ServerWebExchange exchange) {
         String username = ProfileController.usernameOf(jwt);
         List<OAuthProvider> offered = settings.providersFor(OAuthController.host(exchange));
-        return casdoor.signInState(username, LINK_FIELDS).map(st -> {
-            List<Map<String, Object>> methods = new ArrayList<>();
-            for (OAuthProvider p : offered) {
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("provider", p.id());
-                m.put("linked", st.linked(p.casdoorUserField()));
-                m.put("canTurnOff", st.linked(p.casdoorUserField()) && hasAnotherWayIn(st, p, offered));
-                methods.add(m);
-            }
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("methods", methods);
-            out.put("passwordSet", st.passwordSet());
-            return out;
-        });
+        return casdoor.signInState(username, LINK_FIELDS).map(st -> describe(st, offered));
+    }
+
+    /** The list's body: each offered method, whether it is linked and can be turned off, and the password. */
+    static Map<String, Object> describe(CasdoorUserClient.SignInState st, List<OAuthProvider> offered) {
+        List<Map<String, Object>> methods = new ArrayList<>();
+        for (OAuthProvider p : offered) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("provider", p.id());
+            m.put("linked", st.linked(p.casdoorUserField()));
+            m.put("canTurnOff", st.linked(p.casdoorUserField()) && hasAnotherWayIn(st, p, offered));
+            methods.add(m);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("methods", methods);
+        out.put("passwordSet", st.passwordSet());
+        return out;
     }
 
     @Operation(summary = "Add Google/Discord as a way to sign in: send the browser to the provider.")
