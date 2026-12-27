@@ -1,10 +1,13 @@
 package net.hugmesh.userbff.profile;
 
 import org.springframework.stereotype.Repository;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import net.hugmesh.commons.security.DomainRegistry;
 import net.hugmesh.commons.tenancy.DomainScope;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -32,6 +35,40 @@ public class UserProfileRepository {
                 e.userId(), e.gender(), e.pronouns(), e.timezone(), e.displayName(),
                 e.visibility(), e.vanitySubdomainEnabled(), e.vanityUsername(),
                 e.screenReaderName(), e.avatarUrl());
+    }
+
+    /**
+     * What a member directory row shows of a person (hugmesh-generator#1565, phase 1): their display
+     * name, pronouns and spoken name as they set them, the serve handle of their picture (only when one is
+     * stored, cleared moderation at upload and is a type the public avatar route serves), and their card's
+     * label (only when they turned their card page on). Nothing else of the profile.
+     */
+    public record DirectoryCard(String userId, String displayName, String pronouns, String screenReaderName,
+                                String avatarRef, String cardLabel) {
+    }
+
+    /** The {@link DirectoryCard} of each of these owners that has a profile; owners without one are absent. */
+    public Flux<DirectoryCard> directoryCards(Collection<String> userIds) {
+        List<String> ids = userIds == null ? List.of() : userIds.stream()
+                .filter(id -> id != null && !id.isBlank()).distinct().toList();
+        if (ids.isEmpty()) {
+            return Flux.empty();
+        }
+        return repo.findDirectoryCards(ids).map(UserProfileRepository::toCard);
+    }
+
+    static DirectoryCard toCard(UserProfileEntity e) {
+        String type = e.avatarContentType();
+        String ref = e.avatarRef() != null && !e.avatarRef().isBlank() && type != null
+                && PublicAvatarController.SERVEABLE.contains(type) ? e.avatarRef() : null;
+        String label = e.vanitySubdomainEnabled() && e.vanityUsername() != null && !e.vanityUsername().isBlank()
+                ? e.vanityUsername() : null;
+        return new DirectoryCard(e.userId(), blankToNull(e.displayName()), blankToNull(e.pronouns()),
+                blankToNull(e.screenReaderName()), ref, label);
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s;
     }
 
     /** Back-compat overload — scopes to the platform {@code default} domain. */

@@ -28,7 +28,8 @@ import net.hugmesh.commons.web.ApiException;
 public class PublicAvatarController {
 
     private static final Pattern REF_SHAPE = Pattern.compile("^[0-9a-fA-F-]{36}$");
-    private static final Set<String> SERVEABLE =
+    /** The raster types this route serves; the member directory offers a picture only of these. */
+    static final Set<String> SERVEABLE =
             Set.of("image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp");
 
     private final UserProfileRepository profiles;

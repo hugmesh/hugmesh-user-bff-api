@@ -288,9 +288,23 @@ public class AdminBffInternalClient {
                 .map(CapabilityView::active);
     }
 
-    /** One mesh user as admin-bff's member directory returns it (no e-mail, by construction). */
+    /**
+     * One mesh user as admin-bff's member directory returns it (no e-mail, by construction), with the card
+     * user-bff adds from the person's own profile (hugmesh-generator#1565, phase 1): their display name,
+     * pronouns and spoken name as they set them, their picture ({@code avatarUrl}, the public avatar route,
+     * null without one) and their card page ({@code cardUrl}, null unless they turned it on). admin-bff
+     * sends none of the card fields; they are null until user-bff fills them.
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record MeshUserView(String username, String matrixLocalpart, String domain, String roleGroup, String subject, String identity) {
+    public record MeshUserView(String username, String matrixLocalpart, String domain, String roleGroup, String subject,
+                               String identity, String displayName, String pronouns, String screenReaderName,
+                               String avatarUrl, String cardUrl) {
+
+        /** A row with no card yet (admin-bff's own shape). */
+        public MeshUserView(String username, String matrixLocalpart, String domain, String roleGroup, String subject,
+                            String identity) {
+            this(username, matrixLocalpart, domain, roleGroup, subject, identity, null, null, null, null, null);
+        }
     }
 
     private static final org.springframework.core.ParameterizedTypeReference<List<MeshUserView>> MESH_USERS_TYPE =
@@ -381,9 +395,37 @@ public class AdminBffInternalClient {
                 .bodyToMono(ThemeResolution.class);
     }
 
-    /** The visibility answer admin-bff gives for the member directory switch. */
+    /**
+     * The visibility answer for the member directory: whether the member hid themselves (admin-bff's
+     * answer), and whether their domain lets members be found at all ({@code domainSearchOn}, filled by
+     * user-bff; null when it could not be told, as for a superadmin, who belongs to no one domain's search).
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record DirectoryVisibility(boolean hidden) {
+    public record DirectoryVisibility(boolean hidden, Boolean domainSearchOn) {
+
+        /** admin-bff's own shape: the member's switch only. */
+        public DirectoryVisibility(boolean hidden) {
+            this(hidden, null);
+        }
+    }
+
+    /** Whether a domain's members can be found by name (admin-bff's answer). */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record DirectoryDiscovery(boolean enabled) {
+    }
+
+    /**
+     * Can members of {@code domain} be found by name ({@code GET /bff/internal/directory/discovery}).
+     * {@code domain} is the caller's own, from their validated JWT. Same fail-closed stub semantics.
+     */
+    public Mono<DirectoryDiscovery> directoryDiscovery(String domain) {
+        if (http == null) {
+            return stub("directoryDiscovery");
+        }
+        return http.get()
+                .uri(b -> b.path("/bff/internal/directory/discovery").queryParam("domain", domain).build())
+                .retrieve()
+                .bodyToMono(DirectoryDiscovery.class);
     }
 
     /**

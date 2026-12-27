@@ -3758,6 +3758,9 @@
         "properties" : {
           "hidden" : {
             "type" : "boolean"
+          },
+          "domainSearchOn" : {
+            "type" : "boolean"
           }
         }
       },
@@ -4464,6 +4467,21 @@
             "type" : "string"
           },
           "identity" : {
+            "type" : "string"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "pronouns" : {
+            "type" : "string"
+          },
+          "screenReaderName" : {
+            "type" : "string"
+          },
+          "avatarUrl" : {
+            "type" : "string"
+          },
+          "cardUrl" : {
             "type" : "string"
           }
         }
