@@ -37,16 +37,23 @@ public class CardController {
 
     private final UserProfileRepository profiles;
     private final net.hugmesh.userbff.prefstore.UserPreferencesService preferences;
+    private final CardPageStore pages;
 
     @org.springframework.beans.factory.annotation.Autowired
-    public CardController(UserProfileRepository profiles, net.hugmesh.userbff.prefstore.UserPreferencesService preferences) {
+    public CardController(UserProfileRepository profiles, net.hugmesh.userbff.prefstore.UserPreferencesService preferences,
+                          CardPageStore pages) {
         this.profiles = profiles;
         this.preferences = preferences;
+        this.pages = pages;
     }
 
     /** Without preferences every card has the default look. */
     CardController(UserProfileRepository profiles) {
-        this(profiles, null);
+        this(profiles, null, null);
+    }
+
+    CardController(UserProfileRepository profiles, net.hugmesh.userbff.prefstore.UserPreferencesService preferences) {
+        this(profiles, preferences, null);
     }
 
     /** The look the card's owner chose: their card theme, else their own theme, else the default. */
@@ -86,7 +93,7 @@ public class CardController {
         String apex = h.substring(labels[0].length() + 1);
         String scheme = "http".equalsIgnoreCase(proto) ? "http" : "https";
         return profiles.findByVanityLabel(labels[0])
-                .flatMap(p -> lookOf(p).map(look -> visitor(p, scheme + "://" + apex, look)))
+                .flatMap(p -> lookOf(p).flatMap(look -> visitor(p, scheme + "://" + apex, look)))
                 .defaultIfEmpty(notFound());
     }
 
@@ -94,19 +101,42 @@ public class CardController {
     @GetMapping(value = "/{name}", produces = MediaType.TEXT_HTML_VALUE)
     public Mono<ResponseEntity<String>> forMember(@PathVariable("name") String name) {
         return profiles.findByVanityLabel(name.toLowerCase(Locale.ROOT))
-                .flatMap(p -> lookOf(p).map(look -> page(HttpStatus.OK, cardHtml(p, "Mesh members and the public", look))))
+                .flatMap(p -> lookOf(p).flatMap(look -> shown(p, "Mesh members and the public", look)))
                 .defaultIfEmpty(notFound());
     }
 
-    private ResponseEntity<String> visitor(UserProfile p, String siteBase, CardThemes.Look look) {
+    private Mono<ResponseEntity<String>> visitor(UserProfile p, String siteBase, CardThemes.Look look) {
         if ("public".equals(p.visibility())) {
-            return page(HttpStatus.OK, cardHtml(p, "Public", look));
+            return shown(p, "Public", look);
         }
         String link = siteBase + "/bff/user/card/" + p.vanityUsername();
         String body = "<main class=\"card\"><div class=\"av\" aria-hidden=\"true\">" + esc(initial(name(p))) + "</div>"
                 + "<h1>" + esc(name(p)) + "</h1><p class=\"u\">This card is for mesh members only.</p>"
                 + "<p><a class=\"btn\" href=\"" + esc(link) + "\">Sign in to view it</a></p></main>";
-        return page(HttpStatus.OK, shell(name(p), body, look));
+        return Mono.just(page(HttpStatus.OK, shell(name(p), body, look)));
+    }
+
+    /** What the address shows to someone allowed to see it: the card the member chose, else their profile card. */
+    private Mono<ResponseEntity<String>> shown(UserProfile p, String audience, CardThemes.Look look) {
+        Mono<CardPageStore.Page> chosen = pages == null || p.userId() == null ? Mono.empty()
+                : pages.find(p.userId()).onErrorResume(e -> Mono.empty());
+        return chosen
+                .map(c -> publishedPage(p, c.html(), look))
+                .defaultIfEmpty(page(HttpStatus.OK, cardHtml(p, audience, look)));
+    }
+
+    /**
+     * A published card: the member's own sanitised markup inside our frame. It is untrusted for all that, so the
+     * page carries a policy with no script of any kind and a sandbox (no scripts, no forms, a throwaway origin).
+     */
+    private static ResponseEntity<String> publishedPage(UserProfile p, String html, CardThemes.Look look) {
+        String body = "<main class=\"pub\">" + html + "</main>";
+        return ResponseEntity.status(HttpStatus.OK).contentType(MediaType.TEXT_HTML)
+                .cacheControl(CacheControl.noStore())
+                .header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; "
+                        + "font-src data:; base-uri 'none'; form-action 'none'; sandbox allow-popups")
+                .header("X-Content-Type-Options", "nosniff").header("Referrer-Policy", "no-referrer")
+                .body(shell(name(p), body, look));
     }
 
     private static String cardHtml(UserProfile p, String audience, CardThemes.Look look) {
@@ -159,6 +189,9 @@ public class CardController {
     private static final String STYLE = ":root{color-scheme:dark light;--bg0:#0a0a12;--bg1:#12121e;--bd:#1e1e32;--tx:#e8e8f0;--mu:#a8acc4;--as:color-mix(in srgb,var(--ac) 55%,#fff)}"
             + "@media(prefers-color-scheme:light){" + LIGHT_VARS + "}"
             + "*{box-sizing:border-box}html{background:var(--bg0)}"
+            + ".pub{width:min(46rem,100%);padding:1.5rem;background:var(--bg1);border:1px solid var(--bd);border-radius:1.25rem;"
+            + "box-shadow:0 1.25rem 3rem rgba(0,0,0,.35);overflow-wrap:anywhere}.pub img{max-width:100%;height:auto}"
+            + ".pub a{color:var(--as)}"
             + "body{margin:0;min-height:100vh;display:grid;place-items:center;padding:1.5rem;color:var(--tx);"
             + "font:16px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;"
             + "background:radial-gradient(60rem 30rem at 50% -10%,color-mix(in srgb,var(--ac) 30%,transparent),transparent 70%),var(--bg0)}"
