@@ -20,6 +20,17 @@ class CardControllerTest {
     }
 
     @Test
+    void cardPageIsStyledInTheSharedThemeAndStaysInlineOnly() {
+        when(repo.findByVanityLabel("magus")).thenReturn(Mono.just(profile("public", "Magus")));
+        client.get().uri("/bff/user/card/by-host").header("X-Forwarded-Host", "magus.example.org").exchange()
+                .expectStatus().isOk()
+                .expectHeader().value("Content-Security-Policy", v -> org.assertj.core.api.Assertions.assertThat(v).contains("default-src 'none'"))
+                .expectBody(String.class).value(b -> org.assertj.core.api.Assertions.assertThat(b)
+                        .contains("class=\"card\"", "--ac:#7c4dff", "prefers-color-scheme:light", "prefers-reduced-motion", ">M</div>")
+                        .doesNotContain("<script", "<link"));
+    }
+
+    @Test
     void publicCardShowsOnlyNamePronounsAndZone() {
         when(repo.findByVanityLabel("magus")).thenReturn(Mono.just(profile("public", "Magus")));
         client.get().uri("/bff/user/card/by-host").header("X-Forwarded-Host", "magus.example.org").exchange()
