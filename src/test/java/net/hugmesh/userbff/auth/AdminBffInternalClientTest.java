@@ -381,6 +381,21 @@ class AdminBffInternalClientTest {
     }
 
     @Test
+    void discordServerMember_isYesOnlyWhenAdminBffSaysSo() {
+        for (var c : java.util.Map.of("{\"invited\":true}", 200, "{\"invited\":false}", 200, "{}", 200, "{\"error\":\"x\"}", 404,
+                "{\"invited\":true} ", 500).entrySet()) {
+            ExchangeFunction answer = req -> {
+                assertThat(req.url().getPath()).isEqualTo("/bff/internal/discord-members/777");
+                return Mono.just(ClientResponse.create(HttpStatus.valueOf(c.getValue()))
+                        .header("Content-Type", "application/json").body(c.getKey()).build());
+            };
+            StepVerifier.create(new AdminBffInternalClient(WebClient.builder().baseUrl("http://admin-bff.test")
+                    .exchangeFunction(answer).build()).discordServerMember("777"))
+                    .expectNext("{\"invited\":true}".equals(c.getKey())).verifyComplete();
+        }
+    }
+
+    @Test
     void allowlistCheck_decodesAdminBffsInvitedObject_false() {
         ExchangeFunction realShape = req -> Mono.just(ClientResponse.create(HttpStatus.OK)
                 .header("Content-Type", "application/json")
