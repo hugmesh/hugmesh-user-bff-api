@@ -28,7 +28,7 @@ import reactor.core.publisher.Mono;
 @PreAuthorize("hasRole('USER')")
 public class CardPageController {
 
-    static final int MAX_HTML = 600_000;
+    static final int MAX_HTML = 200_000;
     private static final Pattern SLUG = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$");
     /** Active content has no business in a card; refuse it outright rather than rely on the policy alone. */
     private static final Pattern ACTIVE = Pattern.compile(
