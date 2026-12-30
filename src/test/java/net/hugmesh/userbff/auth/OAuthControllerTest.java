@@ -57,6 +57,7 @@ class OAuthControllerTest {
         // test people ("777") have none, and the username-keyed tests fall through to it.
         when(adminBff.invite("discord", "777"))
                 .thenReturn(Mono.just(new AdminBffInternalClient.Invite(false, "")));
+        when(adminBff.discordServerMember(anyString())).thenReturn(Mono.just(false));
     }
 
     WebTestClient client(boolean enabled, String domains) {
@@ -452,6 +453,41 @@ class OAuthControllerTest {
         verify(adminBff, never()).invite("discord", lookalike);
         verify(casdoorUsers, never()).addLinkedUser(anyString(), anyString(), anyString(),
                 anyString(), anyString());
+    }
+
+    // ── hugmesh-generator#1669: a member of an open Discord server is invited, by the id Discord returned ──
+    @Test
+    void aMemberOfAnOpenDiscordServerGetsAnAccountOfTheirOwn() {
+        WebTestClient c = live();
+        Started up = discordPerson(c, "777", "bob.two");
+        when(adminBff.invite("discord", "bob.two")).thenReturn(Mono.just(new AdminBffInternalClient.Invite(false, "")));
+        when(adminBff.discordServerMember("777")).thenReturn(Mono.just(true));
+        when(casdoorUsers.linkOf("bob_two", "custom")).thenReturn(Mono.just(Optional.empty()));
+        when(casdoorUsers.addLinkedUser("bob_two", "bob.two", "", "custom", "777")).thenReturn(Mono.empty());
+        assertThat(location(callback(c, "discord", up, "second"))).startsWith(OAuthProvider.DISCORD.authorizeUrl());
+        verify(casdoorUsers).addLinkedUser("bob_two", "bob.two", "", "custom", "777");
+    }
+
+    @Test
+    void aServerMemberNeverGetsAnAccountThatAlreadyExists() {
+        WebTestClient c = live();
+        Started up = discordPerson(c, "777", "bob");
+        when(adminBff.invite("discord", "bob")).thenReturn(Mono.just(new AdminBffInternalClient.Invite(false, "")));
+        when(adminBff.discordServerMember("777")).thenReturn(Mono.just(true));
+        when(casdoorUsers.linkOf("bob", "custom")).thenReturn(Mono.just(Optional.of("")));
+        assertThat(location(callback(c, "discord", up, "second"))).isEqualTo("/login?oauth=taken");
+        verify(casdoorUsers, never()).linkExistingUser(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void aGoogleSignUpNeverAsksAboutDiscordServers() {
+        WebTestClient c = live();
+        Started up = unlinked(c, "google");
+        when(identity.identify(any(), any(), anyString(), anyString()))
+                .thenReturn(Mono.just(new OAuthIdentityClient.Identity("777", "eve@example.org", "")));
+        when(adminBff.invite("google", "eve@example.org")).thenReturn(Mono.just(new AdminBffInternalClient.Invite(false, "")));
+        assertThat(location(callback(c, "google", up, "second"))).isEqualTo("/login?oauth=not_invited");
+        verify(adminBff, never()).discordServerMember(anyString());
     }
 
     @Test

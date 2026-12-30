@@ -315,6 +315,9 @@ public class OAuthController {
     private static final Found NO_INVITE =
             new Found(new AdminBffInternalClient.Invite(false, ""), false);
 
+    private static final Found SERVER_INVITE =
+            new Found(new AdminBffInternalClient.Invite(true, ""), true);
+
     /** A Discord user id: a decimal "snowflake", 17 to 20 digits. */
     static boolean looksLikeSnowflake(String s) {
         return s != null && s.matches("[0-9]{17,20}");
@@ -324,7 +327,8 @@ public class OAuthController {
      * Google: the verified email (strong). Discord: the immutable user id first (strong), then
      * the username (weak). A username that is itself a snowflake is never looked up as a
      * username: that handle can only be an id-keyed invite, and a person must not be able to
-     * borrow someone else's by renaming themselves to the number.
+     * borrow someone else's by renaming themselves to the number. Last: a member of a Discord server
+     * an admin opened for sign-up is invited too (hugmesh-generator#1669); such an invite names no account.
      */
     private Mono<Found> findInvite(OAuthProvider p, OAuthIdentityClient.Identity who) {
         if (p == OAuthProvider.GOOGLE) {
@@ -334,11 +338,11 @@ public class OAuthController {
         }
         Mono<Found> byId = adminBff.invite(p.id(), who.id()).map(inv -> new Found(inv, true));
         String name = who.username();
-        if (name == null || name.isBlank() || looksLikeSnowflake(name)) {
-            return byId;
-        }
-        return byId.flatMap(f -> f.invite().invited() ? Mono.just(f)
-                : adminBff.invite(p.id(), name).map(inv -> new Found(inv, false)));
+        Mono<Found> personal = name == null || name.isBlank() || looksLikeSnowflake(name) ? byId
+                : byId.flatMap(f -> f.invite().invited() ? Mono.just(f)
+                        : adminBff.invite(p.id(), name).map(inv -> new Found(inv, false)));
+        return personal.flatMap(f -> f.invite().invited() ? Mono.just(f)
+                : adminBff.discordServerMember(who.id()).map(yes -> yes ? SERVER_INVITE : NO_INVITE));
     }
 
     /**
