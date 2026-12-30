@@ -68,8 +68,45 @@ public class UserPreferencesService {
             APPEARANCE_DENSITY, APPEARANCE_MEDIA_CORNERS, APPEARANCE_FONT, APPEARANCE_TEXT_SIZE,
             APPEARANCE_HIGH_CONTRAST, APPEARANCE_REDUCED_MOTION);
 
+    // ── the mastodon-ui panel's Chat group (hugmesh-generator#1582) ──
+    // The TS service persists these under "mastodon.appearance.chat.<field>"
+    // (PreferencesService.DURABLE_KEY_SUFFIX). Before they were listed here every save
+    // of a chat choice was refused as an unknown key, so the chat look never followed
+    // the member to another device.
+    public static final String CHAT_BUBBLE_SHAPE = "mastodon.appearance.chat.bubbleShape";
+    public static final String CHAT_ACCENT_MINE = "mastodon.appearance.chat.accentMine";
+    public static final String CHAT_ACCENT_THEIRS = "mastodon.appearance.chat.accentTheirs";
+    public static final String CHAT_FONT = "mastodon.appearance.chat.font";
+    public static final String CHAT_DENSITY = "mastodon.appearance.chat.density";
+    public static final String CHAT_BACKGROUND = "mastodon.appearance.chat.background";
+    public static final String CHAT_VN_DIALOG_SKIN = "mastodon.appearance.chat.vnDialogSkin";
+    public static final String CHAT_VN_SCENE = "mastodon.appearance.chat.vnScene";
+    public static final String CHAT_VN_PROPS = "mastodon.appearance.chat.vnProps";
+
+    /** Every durable chat-group key this BFF recognises. */
+    public static final Set<String> CHAT_KEYS = Set.of(
+            CHAT_BUBBLE_SHAPE, CHAT_ACCENT_MINE, CHAT_ACCENT_THEIRS, CHAT_FONT, CHAT_DENSITY,
+            CHAT_BACKGROUND, CHAT_VN_DIALOG_SKIN, CHAT_VN_SCENE, CHAT_VN_PROPS);
+
+    private static final Set<String> CHAT_SHAPE_VALUES = Set.of("rounded", "square", "sharp");
+    private static final Set<String> CHAT_FONT_VALUES = Set.of("system", "serif", "rounded", "mono");
+    private static final Set<String> CHAT_DENSITY_VALUES = Set.of("cozy", "compact");
+    private static final Set<String> CHAT_BACKGROUND_VALUES = Set.of("none", "dots", "lined", "stars");
+    private static final Set<String> CHAT_VN_SKIN_VALUES = Set.of("classic", "glass", "retro");
+    /** '' (unset: the stock look) or strict #rrggbb, the only shape the panel writes as a CSS var. */
+    private static final java.util.regex.Pattern CHAT_ACCENT = java.util.regex.Pattern.compile("^(#[0-9a-fA-F]{6})?$");
+    /** A scene id from the shipped VN manifest (vn_scene_bedroom); the client caps it at 128. */
+    private static final java.util.regex.Pattern CHAT_VN_SCENE_ID =
+            java.util.regex.Pattern.compile("^[A-Za-z0-9_-]{0,128}$");
+    /** Comma-joined prop ids, '' for none; the client caps the whole value at 2048. */
+    private static final java.util.regex.Pattern CHAT_VN_PROP_LIST =
+            java.util.regex.Pattern.compile("^([A-Za-z0-9_-]{1,64}(,[A-Za-z0-9_-]{1,64})*)?$");
+    private static final int CHAT_VN_PROPS_MAX = 2048;
+
+    /** {@code hug-neon} is the name the panel sends since the rebrand; {@code snap-neon} stays
+     *  accepted so a row saved before it still validates. */
     private static final Set<String> THEME_VALUES =
-            Set.of("snap-neon", "pastel-rose", "pastel-sky", "pastel-mint", "mono");
+            Set.of("hug-neon", "snap-neon", "pastel-rose", "pastel-sky", "pastel-mint", "mono");
     private static final Set<String> ACCENT_VALUES =
             Set.of("neon", "rose", "lavender", "sky", "mint", "peach");
     private static final Set<String> APPEARANCE_MODE_VALUES = Set.of("auto", "light", "dark");
@@ -187,7 +224,8 @@ public class UserPreferencesService {
     }
 
     static boolean isKnownKey(String key) {
-        return MEDIA_POISON_DEFAULT.equals(key) || UNIVERSAL_THEME.equals(key) || APPEARANCE_KEYS.contains(key);
+        return MEDIA_POISON_DEFAULT.equals(key) || UNIVERSAL_THEME.equals(key)
+                || APPEARANCE_KEYS.contains(key) || CHAT_KEYS.contains(key);
     }
 
     /** Validate + canonicalise a value for the given known key. The AI-poison default
@@ -220,7 +258,47 @@ public class UserPreferencesService {
         if (APPEARANCE_KEYS.contains(key)) {
             return normalizeAppearanceValue(key, v);
         }
+        if (CHAT_KEYS.contains(key)) {
+            return normalizeChatValue(key, v);
+        }
         return v;
+    }
+
+    private static String normalizeChatValue(String key, String v) {
+        switch (key) {
+            case CHAT_ACCENT_MINE, CHAT_ACCENT_THEIRS -> {
+                if (!CHAT_ACCENT.matcher(v).matches()) {
+                    throw ApiException.badRequest(key + " must be empty or a #rrggbb colour");
+                }
+                return v.toLowerCase();
+            }
+            case CHAT_VN_SCENE -> {
+                if (!CHAT_VN_SCENE_ID.matcher(v).matches()) {
+                    throw ApiException.badRequest(key + " must be a scene id of at most 128 letters, digits, _ or -");
+                }
+                return v;
+            }
+            case CHAT_VN_PROPS -> {
+                if (v.length() > CHAT_VN_PROPS_MAX || !CHAT_VN_PROP_LIST.matcher(v).matches()) {
+                    throw ApiException.badRequest(key + " must be comma-separated prop ids, at most "
+                            + CHAT_VN_PROPS_MAX + " characters");
+                }
+                return v;
+            }
+            default -> {
+                Set<String> allowed = switch (key) {
+                    case CHAT_BUBBLE_SHAPE -> CHAT_SHAPE_VALUES;
+                    case CHAT_FONT -> CHAT_FONT_VALUES;
+                    case CHAT_DENSITY -> CHAT_DENSITY_VALUES;
+                    case CHAT_BACKGROUND -> CHAT_BACKGROUND_VALUES;
+                    default -> CHAT_VN_SKIN_VALUES;
+                };
+                if (!allowed.contains(v)) {
+                    throw ApiException.badRequest(key + " must be one of: " + String.join("|", sorted(allowed)));
+                }
+                return v;
+            }
+        }
     }
 
     private static String normalizeAppearanceValue(String key, String v) {
