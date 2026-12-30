@@ -133,4 +133,6 @@
     <!-- 024: multi-brand cut-over re-stamp (hugmesh-generator#344). Inert until exactly one
          brand is configured; see its header. -->
     <include file="db/changelog/024-restamp-default-domain.xml"/>
+    <!-- 025: the published card a member shows at their own address. -->
+    <include file="db/changelog/025-user-card-page.xml"/>
 </databaseChangeLog>

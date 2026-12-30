@@ -42,6 +42,9 @@
     "name" : "Account status",
     "description" : "Polling endpoint for the caller's own account status (roles, domain, silence)."
   }, {
+    "name" : "Cards",
+    "description" : "Choose what your own card address shows: your profile card or a published card."
+  }, {
     "name" : "Mastodon proxy (D6)",
     "description" : "Owner-scoped Mastodon reverse-proxy; injects the server-held homeserver-native token. Live by default behind app.hs-token.enabled."
   }, {
@@ -599,6 +602,62 @@
             "type" : "string"
           }
         } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/bff/user/card-page" : {
+      "get" : {
+        "tags" : [ "Cards" ],
+        "summary" : "Which card is shown at my address (slug null = my profile card).",
+        "operationId" : "cardPageGet",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Current"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "Cards" ],
+        "summary" : "Show this published card at my address.",
+        "operationId" : "cardPagePut",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Choice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Current"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "Cards" ],
+        "summary" : "Show my profile card at my address again.",
+        "operationId" : "cardPageDelete",
         "responses" : {
           "204" : {
             "description" : "No Content"
@@ -3826,6 +3885,25 @@
           "supersededAt" : {
             "type" : "string",
             "format" : "date-time"
+          }
+        }
+      },
+      "Choice" : {
+        "type" : "object",
+        "properties" : {
+          "slug" : {
+            "type" : "string"
+          },
+          "html" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Current" : {
+        "type" : "object",
+        "properties" : {
+          "slug" : {
+            "type" : "string"
           }
         }
       },
