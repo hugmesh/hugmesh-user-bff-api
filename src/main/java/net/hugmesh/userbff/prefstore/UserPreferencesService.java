@@ -51,6 +51,8 @@ public class UserPreferencesService {
      * clients, not here. An id no renderer knows degrades to the default theme, never an error page.
      */
     public static final String UNIVERSAL_THEME = "appearance.theme";
+    /** The theme of the member's public card page: a catalogue theme id, '' = follow {@link #UNIVERSAL_THEME}. */
+    public static final String CARD_THEME = "card.theme";
     private static final java.util.regex.Pattern THEME_ID = java.util.regex.Pattern.compile("^[a-z0-9][a-z0-9-]{0,63}$");
     public static final String APPEARANCE_ACCENT = "mastodon.appearance.accent";
     public static final String APPEARANCE_APPEARANCE = "mastodon.appearance.appearance";
@@ -247,7 +249,7 @@ public class UserPreferencesService {
     }
 
     static boolean isKnownKey(String key) {
-        return MEDIA_POISON_DEFAULT.equals(key) || UNIVERSAL_THEME.equals(key)
+        return MEDIA_POISON_DEFAULT.equals(key) || UNIVERSAL_THEME.equals(key) || CARD_THEME.equals(key)
                 || APPEARANCE_KEYS.contains(key) || CHAT_KEYS.contains(key) || MATRIX_KEYS.contains(key);
     }
 
@@ -267,7 +269,7 @@ public class UserPreferencesService {
             }
             return mode.value();
         }
-        if (UNIVERSAL_THEME.equals(key)) {
+        if (UNIVERSAL_THEME.equals(key) || CARD_THEME.equals(key)) {
             // Empty clears the member's own pick: the domain's theme applies again.
             if (v.isEmpty()) {
                 return "";
