@@ -3005,6 +3005,36 @@
         }
       }
     },
+    "/bff/user/appearance/defaults/{remote}" : {
+      "get" : {
+        "tags" : [ "Appearance" ],
+        "summary" : "My domain's look default for one remote",
+        "operationId" : "appearanceDefaults",
+        "parameters" : [ {
+          "name" : "remote",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/user/_probe" : {
       "get" : {
         "tags" : [ "probes" ],
