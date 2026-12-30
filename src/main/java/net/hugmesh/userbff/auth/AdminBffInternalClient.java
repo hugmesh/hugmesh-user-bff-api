@@ -395,6 +395,28 @@ public class AdminBffInternalClient {
                 .bodyToMono(ThemeResolution.class);
     }
 
+    private static final org.springframework.core.ParameterizedTypeReference<Map<String, Object>>
+            APPEARANCE_DEFAULT_TYPE = new org.springframework.core.ParameterizedTypeReference<>() {};
+
+    /**
+     * A domain's admin-set look default for one remote ({@code mastodon} or {@code matrix};
+     * {@code GET /bff/internal/appearance-default/{remote}}, hugmesh-generator#1582). An empty map
+     * means no admin default. {@code domain} comes from the caller's VALIDATED JWT. Same
+     * fail-closed stub semantics as every call here.
+     */
+    public Mono<Map<String, Object>> appearanceDefault(String remote, String domain) {
+        if (http == null) {
+            return stub("appearanceDefault");
+        }
+        return http.get()
+                .uri(b -> b.path("/bff/internal/appearance-default/{remote}")
+                        .queryParam("domain", domain == null ? "" : domain)
+                        .build(remote))
+                .retrieve()
+                .bodyToMono(APPEARANCE_DEFAULT_TYPE)
+                .defaultIfEmpty(Map.of());
+    }
+
     /**
      * The visibility answer for the member directory: whether the member hid themselves (admin-bff's
      * answer), and whether their domain lets members be found at all ({@code domainSearchOn}, filled by

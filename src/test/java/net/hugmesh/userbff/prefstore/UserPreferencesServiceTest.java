@@ -121,6 +121,8 @@ class UserPreferencesServiceTest {
         void bothThemeKeysAreGovernedByThePolicy() {
             assertThat(UserPreferencesService.isThemeKey("appearance.theme")).isTrue();
             assertThat(UserPreferencesService.isThemeKey(" mastodon.appearance.theme ")).isTrue();
+            // matrix-ui's own theme pick is held to the same domain policy (hugmesh-generator#1582).
+            assertThat(UserPreferencesService.isThemeKey("matrix.appearance.theme")).isTrue();
             assertThat(UserPreferencesService.isThemeKey("mastodon.appearance.accent")).isFalse();
             assertThat(UserPreferencesService.isThemeKey(null)).isFalse();
         }
@@ -388,6 +390,46 @@ class UserPreferencesServiceTest {
             String key = UserPreferencesService.APPEARANCE_THEME;
             assertThat(service.put("ch-5", key, "hug-neon", "brandx").block()).containsEntry(key, "hug-neon");
             assertThat(service.put("ch-6", key, "snap-neon", "brandx").block()).containsEntry(key, "snap-neon");
+        }
+    }
+
+    // ── MATRIX LOOK (matrix-ui's port of the Mastodon panel, hugmesh-generator#1582) ──
+    @Nested
+    class MatrixLook {
+        @Test
+        void put_everyMatrixKey_isAcceptedAndDurable_andKeptApartFromMastodon() {
+            Map<String, String> valid = Map.of(
+                    UserPreferencesService.MATRIX_THEME, "pastel-mint",
+                    UserPreferencesService.MATRIX_ACCENT, "lavender",
+                    UserPreferencesService.MATRIX_APPEARANCE, "auto",
+                    UserPreferencesService.MATRIX_DENSITY, "compact",
+                    UserPreferencesService.MATRIX_FONT, "dyslexic",
+                    UserPreferencesService.MATRIX_TEXT_SIZE, "lg",
+                    UserPreferencesService.MATRIX_HIGH_CONTRAST, "true",
+                    UserPreferencesService.MATRIX_REDUCED_MOTION, "false");
+            for (var entry : valid.entrySet()) {
+                service.put("mx-1", entry.getKey(), entry.getValue(), "brandx").block();
+            }
+            Map<String, String> view = service.get("mx-1", "brandx").block();
+            assertThat(view).containsAllEntriesOf(valid);
+            assertThat(view).as("a Matrix pick sets no Mastodon key").doesNotContainKey(UserPreferencesService.APPEARANCE_THEME);
+        }
+
+        @Test
+        void put_matrixValueOutsideTheVocabulary_isBadRequest_namingTheMatrixKey() {
+            assertThatThrownBy(() -> service.put(
+                    "mx-2", UserPreferencesService.MATRIX_TEXT_SIZE, "huge", "brandx").block())
+                    .isInstanceOf(ApiException.class)
+                    .hasMessageContaining("matrix.appearance.textSize")
+                    .extracting(e -> ((ApiException) e).status().value()).isEqualTo(400);
+        }
+
+        @Test
+        void matrixHasNoLayoutOrMediaCornersKey() {
+            for (String key : new String[] {"matrix.appearance.layout", "matrix.appearance.mediaCorners"}) {
+                assertThatThrownBy(() -> service.put("mx-3", key, "multi", "brandx").block())
+                        .isInstanceOf(ApiException.class);
+            }
         }
     }
 }
