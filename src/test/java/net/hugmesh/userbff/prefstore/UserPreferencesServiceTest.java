@@ -311,4 +311,83 @@ class UserPreferencesServiceTest {
             assertThat(viewB).doesNotContainKey(UserPreferencesService.APPEARANCE_THEME);
         }
     }
+
+    // ── CHAT GROUP (mastodon-ui panel's Chat section, hugmesh-generator#1582) ───
+    @Nested
+    class ChatGroup {
+        @Test
+        void put_everyChatKeyTheMastodonPanelWrites_isAcceptedAndDurable() {
+            // The exact keys and values mastodon-ui's PreferencesService sends
+            // (durableKeyFor(...) over CHAT_FIELDS). Before #1582 each one was refused.
+            Map<String, String> valid = Map.of(
+                    "mastodon.appearance.chat.bubbleShape", "sharp",
+                    "mastodon.appearance.chat.accentMine", "#ff00aa",
+                    "mastodon.appearance.chat.accentTheirs", "",
+                    "mastodon.appearance.chat.font", "rounded",
+                    "mastodon.appearance.chat.density", "compact",
+                    "mastodon.appearance.chat.background", "lined",
+                    "mastodon.appearance.chat.vnDialogSkin", "glass",
+                    "mastodon.appearance.chat.vnScene", "vn_scene_night_city",
+                    "mastodon.appearance.chat.vnProps", "vn_prop_lamp,vn_prop_cat_cushion");
+            Map<String, String> resolved = Map.of();
+            for (var entry : valid.entrySet()) {
+                resolved = service.put("ch-1", entry.getKey(), entry.getValue(), "brandx").block();
+            }
+            for (var entry : valid.entrySet()) {
+                assertThat(resolved).containsEntry(entry.getKey(), entry.getValue());
+            }
+            assertThat(service.get("ch-1", "brandx").block()).containsAllEntriesOf(valid);
+        }
+
+        @Test
+        void put_chatAccent_isLowercased_andOnlyStrictHexOrEmptyIsAccepted() {
+            String key = UserPreferencesService.CHAT_ACCENT_MINE;
+            assertThat(service.put("ch-2", key, "#ABCDEF", "brandx").block()).containsEntry(key, "#abcdef");
+            for (String bad : new String[] {"red", "#abc", "#abcdefff", "#abcdef;background:url(x)", "abcdef"}) {
+                assertThatThrownBy(() -> service.put("ch-2", key, bad, "brandx").block())
+                        .withFailMessage("should refuse [%s]", bad)
+                        .isInstanceOf(ApiException.class)
+                        .extracting(e -> ((ApiException) e).status().value()).isEqualTo(400);
+            }
+            assertThat(service.get("ch-2", "brandx").block()).containsEntry(key, "#abcdef");
+        }
+
+        @Test
+        void put_chatEnumOutsideThePanelsVocabulary_isBadRequest() {
+            assertThatThrownBy(() -> service.put(
+                    "ch-3", UserPreferencesService.CHAT_BACKGROUND, "grid", "brandx").block())
+                    .isInstanceOf(ApiException.class)
+                    .hasMessageContaining("dots|lined|none|stars");
+            assertThatThrownBy(() -> service.put(
+                    "ch-3", UserPreferencesService.CHAT_BUBBLE_SHAPE, "SHARP", "brandx").block())
+                    .isInstanceOf(ApiException.class);
+        }
+
+        @Test
+        void put_vnSceneAndProps_refuseMarkupAndOverLongValues() {
+            assertThatThrownBy(() -> service.put(
+                    "ch-4", UserPreferencesService.CHAT_VN_SCENE, "x".repeat(129), "brandx").block())
+                    .isInstanceOf(ApiException.class);
+            assertThatThrownBy(() -> service.put(
+                    "ch-4", UserPreferencesService.CHAT_VN_SCENE, "<img src=x>", "brandx").block())
+                    .isInstanceOf(ApiException.class);
+            assertThatThrownBy(() -> service.put(
+                    "ch-4", UserPreferencesService.CHAT_VN_PROPS, "a,,b", "brandx").block())
+                    .isInstanceOf(ApiException.class);
+            String longList = String.join(",", java.util.Collections.nCopies(40, "p".repeat(60)));
+            assertThatThrownBy(() -> service.put(
+                    "ch-4", UserPreferencesService.CHAT_VN_PROPS, longList, "brandx").block())
+                    .isInstanceOf(ApiException.class);
+            // '' = no props on stage, a real choice.
+            assertThat(service.put("ch-4", UserPreferencesService.CHAT_VN_PROPS, "", "brandx").block())
+                    .containsEntry(UserPreferencesService.CHAT_VN_PROPS, "");
+        }
+
+        @Test
+        void hugNeonTheme_theNameThePanelSends_isAccepted_andTheOldNameStillIs() {
+            String key = UserPreferencesService.APPEARANCE_THEME;
+            assertThat(service.put("ch-5", key, "hug-neon", "brandx").block()).containsEntry(key, "hug-neon");
+            assertThat(service.put("ch-6", key, "snap-neon", "brandx").block()).containsEntry(key, "snap-neon");
+        }
+    }
 }
