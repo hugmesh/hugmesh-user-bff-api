@@ -68,6 +68,29 @@ public class UserPreferencesService {
             APPEARANCE_DENSITY, APPEARANCE_MEDIA_CORNERS, APPEARANCE_FONT, APPEARANCE_TEXT_SIZE,
             APPEARANCE_HIGH_CONTRAST, APPEARANCE_REDUCED_MOTION);
 
+    // ── matrix-ui's general look (hugmesh-generator#1582) ──
+    // The Mastodon panel's general fields, ported to the Matrix remote, under their own
+    // "matrix.appearance." prefix so a member can look different in each. Same values as the
+    // Mastodon keys; Mastodon's column layout and media corners have no Matrix twin.
+    public static final String MATRIX_THEME = "matrix.appearance.theme";
+    public static final String MATRIX_ACCENT = "matrix.appearance.accent";
+    public static final String MATRIX_APPEARANCE = "matrix.appearance.appearance";
+    public static final String MATRIX_DENSITY = "matrix.appearance.density";
+    public static final String MATRIX_FONT = "matrix.appearance.font";
+    public static final String MATRIX_TEXT_SIZE = "matrix.appearance.textSize";
+    public static final String MATRIX_HIGH_CONTRAST = "matrix.appearance.highContrast";
+    public static final String MATRIX_REDUCED_MOTION = "matrix.appearance.reducedMotion";
+
+    /** Every durable matrix-ui look key this BFF recognises. */
+    public static final Set<String> MATRIX_KEYS = Set.of(
+            MATRIX_THEME, MATRIX_ACCENT, MATRIX_APPEARANCE, MATRIX_DENSITY, MATRIX_FONT,
+            MATRIX_TEXT_SIZE, MATRIX_HIGH_CONTRAST, MATRIX_REDUCED_MOTION);
+
+    /** The Mastodon key whose vocabulary a Matrix key shares (same field name after the prefix). */
+    private static String mastodonTwin(String matrixKey) {
+        return "mastodon.appearance." + matrixKey.substring("matrix.appearance.".length());
+    }
+
     // ── the mastodon-ui panel's Chat group (hugmesh-generator#1582) ──
     // The TS service persists these under "mastodon.appearance.chat.<field>"
     // (PreferencesService.DURABLE_KEY_SUFFIX). Before they were listed here every save
@@ -220,12 +243,12 @@ public class UserPreferencesService {
     /** Is this the key the theme policy governs? */
     public static boolean isThemeKey(String key) {
         String k = key == null ? "" : key.trim();
-        return APPEARANCE_THEME.equals(k) || UNIVERSAL_THEME.equals(k);
+        return APPEARANCE_THEME.equals(k) || UNIVERSAL_THEME.equals(k) || MATRIX_THEME.equals(k);
     }
 
     static boolean isKnownKey(String key) {
         return MEDIA_POISON_DEFAULT.equals(key) || UNIVERSAL_THEME.equals(key)
-                || APPEARANCE_KEYS.contains(key) || CHAT_KEYS.contains(key);
+                || APPEARANCE_KEYS.contains(key) || CHAT_KEYS.contains(key) || MATRIX_KEYS.contains(key);
     }
 
     /** Validate + canonicalise a value for the given known key. The AI-poison default
@@ -260,6 +283,9 @@ public class UserPreferencesService {
         }
         if (CHAT_KEYS.contains(key)) {
             return normalizeChatValue(key, v);
+        }
+        if (MATRIX_KEYS.contains(key)) {
+            return normalizeAppearanceValue(mastodonTwin(key), key, v);
         }
         return v;
     }
@@ -302,12 +328,18 @@ public class UserPreferencesService {
     }
 
     private static String normalizeAppearanceValue(String key, String v) {
+        return normalizeAppearanceValue(key, key, v);
+    }
+
+    /** Validate {@code v} against {@code key}'s vocabulary; {@code shownKey} names the key the
+     *  caller actually sent in the 400 message. */
+    private static String normalizeAppearanceValue(String key, String shownKey, String v) {
         String lower = v.toLowerCase();
         Set<String> allowed = allowedValuesFor(key);
         boolean bool = key.equals(APPEARANCE_HIGH_CONTRAST) || key.equals(APPEARANCE_REDUCED_MOTION);
         String candidate = bool ? lower : v;
         if (!allowed.contains(candidate)) {
-            throw ApiException.badRequest(key + " must be one of: " + String.join("|", sorted(allowed)));
+            throw ApiException.badRequest(shownKey + " must be one of: " + String.join("|", sorted(allowed)));
         }
         return candidate;
     }
