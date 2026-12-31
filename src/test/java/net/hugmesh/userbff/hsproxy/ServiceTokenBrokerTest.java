@@ -326,19 +326,4 @@ class ServiceTokenBrokerTest {
                         .isEqualTo(503))
                 .verify();
     }
-
-    @Test
-    void registrationAuth_answersTheStageTheHomeserverOffers() throws Exception {
-        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-        var closed = mapper.readTree(
-                "{\"session\":\"s1\",\"flows\":[{\"stages\":[\"m.login.registration_token\"]}]}");
-        var open = mapper.readTree("{\"session\":\"s1\",\"flows\":[{\"stages\":[\"m.login.dummy\"]}]}");
-        assertThat(ServiceTokenBroker.registrationAuth(closed, "tok")).isEqualTo(java.util.Map.of(
-                "type", "m.login.registration_token", "token", "tok", "session", "s1"));
-        // the token goes only to a homeserver that asks for it
-        assertThat(ServiceTokenBroker.registrationAuth(open, "tok")).isEqualTo(
-                java.util.Map.of("type", "m.login.dummy", "session", "s1"));
-        assertThat(ServiceTokenBroker.registrationAuth(closed, "")).isEqualTo(
-                java.util.Map.of("type", "m.login.dummy", "session", "s1"));
-    }
 }

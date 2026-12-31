@@ -664,10 +664,6 @@ boot either way, but a blank password refuses every mint with a `503`. That is
 fail-closed at request time, not a context-start crash (see `ServiceTokenBroker`'s own
 doc for why the boot-crash shape was dropped).
 
-A homeserver that is closed to strangers asks for a registration token before it creates an
-account. Set `APP_HS_TOKEN_MATRIX_REGISTRATION_TOKEN` (`app.hs-token.matrix-registration-token`)
-to the homeserver's own value; it is sent only when the homeserver asks for it.
-
 - `GET|PUT|POST|DELETE|PATCH /bff/user/matrix/**` → tuwunel client API via the
   `tuwunel-proxy` sidecar.
 - `GET|PUT|POST|DELETE|PATCH /bff/user/mastodon/**` → Akkoma client API via the
