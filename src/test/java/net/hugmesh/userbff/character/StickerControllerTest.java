@@ -319,4 +319,14 @@ class StickerControllerTest {
                 .expectStatus().isUnauthorized();
         verify(service, never()).serveBody(anyString(), anyString(), any());
     }
+
+    @Test
+    void deletingIsForMyOwnStickers() {
+        when(service.delete("alice", "a1")).thenReturn(Mono.just(true));
+        when(service.delete("alice", "b2")).thenReturn(Mono.just(false));
+        WebTestClient alice = client.mutateWith(mockJwt().jwt(j -> j.subject("alice")).authorities(authorities("ROLE_USER")));
+        alice.delete().uri("/bff/user/character/stickers/a1").exchange().expectStatus().isNoContent();
+        alice.delete().uri("/bff/user/character/stickers/b2").exchange().expectStatus().isNotFound();
+        client.delete().uri("/bff/user/character/stickers/a1").exchange().expectStatus().isUnauthorized();
+    }
 }
