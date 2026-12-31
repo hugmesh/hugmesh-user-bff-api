@@ -31,6 +31,7 @@ import net.hugmesh.commons.web.ApiException;
 import net.hugmesh.userbff.media.ImageSniffer;
 import net.hugmesh.userbff.security.PrincipalDomain;
 
+import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
 /**
@@ -100,11 +101,13 @@ public class StickerController {
             + "PNG + 'expression' = a canonical label). The bytes are magic-byte-sniffed (a non-"
             + "raster/SVG is a 400), size-capped, edge-AI moderated (a blocked sticker is a 422), "
             + "uploaded to the homeserver media repo, stored status=PENDING, and queued for "
-            + "moderation. Owner = JWT subject.")
+            + "moderation. An optional third part 'svg' is the drawing behind the picture; only its owner gets it "
+            + "back, and one that is more than a drawing is a 400. Owner = JWT subject.")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Mono<VnSticker> save(@AuthenticationPrincipal Jwt jwt,
                                 @RequestPart("expression") String expression,
-                                @RequestPart("file") FilePart file) {
+                                @RequestPart("file") FilePart file,
+                                @RequestPart(value = "svg", required = false) FilePart svg) {
         String owner = jwt.getSubject();
         String domain = principalDomain.forScope(jwt);
         String contentType = contentTypeOf(file);
@@ -120,7 +123,8 @@ public class StickerController {
         // stored-XSS gap) and forward the SNIFFED type, never the client header. Only after
         // both gates pass is the service's MODERATE → UPLOAD → STORE leg run.
         return readCappedBytes(file)
-                .flatMap(bytes -> storeSniffedSticker(owner, domain, expression, bytes));
+                .flatMap(bytes -> (svg == null ? Mono.just("") : readCappedBytes(svg).map(b -> new String(b, StandardCharsets.UTF_8)))
+                        .flatMap(drawing -> storeSniffedSticker(owner, domain, expression, bytes, drawing)));
     }
 
     @Operation(summary = "List MY VN-character expression stickers (newest first). Owner = JWT subject.")
@@ -175,6 +179,21 @@ public class StickerController {
                 .flatMap(gone -> gone ? Mono.empty() : Mono.error(ApiException.notFound("sticker not found")));
     }
 
+    @Operation(summary = "The drawing (SVG) behind one of MY stickers. 404 when it has none, or is not mine.")
+    @ApiResponse(responseCode = "200", description = "The drawing.",
+            content = @Content(mediaType = "image/svg+xml", schema = @Schema(type = "string", format = "binary")))
+    @GetMapping("/{slug}/svg")
+    public Mono<ResponseEntity<byte[]>> serveSvg(@AuthenticationPrincipal Jwt jwt, @PathVariable String slug) {
+        return (SLUG_SHAPE.matcher(slug).matches() ? service.ownSvg(slug, jwt.getSubject()) : Mono.<String>empty())
+                .map(svg -> ResponseEntity.ok()
+                        .contentType(MediaType.parseMediaType("image/svg+xml"))
+                        .header("X-Content-Type-Options", "nosniff")
+                        .header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+                        .cacheControl(CacheControl.noStore())
+                        .body(svg.getBytes(StandardCharsets.UTF_8)))
+                .switchIfEmpty(Mono.error(ApiException.notFound("sticker not found")));
+    }
+
     private static ResponseEntity<byte[]> asImageResponse(StickerService.StickerBody body) {
         String type = body.contentType() == null || body.contentType().isBlank()
                 ? MediaType.IMAGE_PNG_VALUE : body.contentType();
@@ -193,13 +212,13 @@ public class StickerController {
      * the forwarded Content-Type.
      */
     private Mono<VnSticker> storeSniffedSticker(String owner, String domain, String expression,
-                                                byte[] bytes) {
+                                                byte[] bytes, String svg) {
         String sniffed = ImageSniffer.detect(bytes);
         if (sniffed == null) {
             return Mono.error(ApiException.badRequest(
                     "character sticker must be a real image (magic-byte check failed)"));
         }
-        return service.save(owner, domain, expression, bytes, sniffed);
+        return service.save(owner, domain, expression, bytes, sniffed, svg);
     }
 
     /** The declared Content-Type of the uploaded part, or null when absent. */

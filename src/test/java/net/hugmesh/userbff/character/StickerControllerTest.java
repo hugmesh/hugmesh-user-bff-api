@@ -102,7 +102,7 @@ class StickerControllerTest {
     @Test
     void save_validPng_returnsPendingSticker() {
         when(principalDomain.forScope(any())).thenReturn("default");
-        when(service.save(eq("alice"), eq("default"), eq("happy"), any(), eq("image/png")))
+        when(service.save(eq("alice"), eq("default"), eq("happy"), any(), eq("image/png"), any()))
                 .thenReturn(Mono.just(sticker("st-1", "alice", "happy")));
 
         client.mutateWith(mockJwt().jwt(j -> j.subject("alice")).authorities(authorities("ROLE_USER")))
@@ -117,13 +117,13 @@ class StickerControllerTest {
                 .jsonPath("$.expression").isEqualTo("happy");
 
         // owner is the JWT subject, the sniffed image/png is forwarded (NOT the client header).
-        verify(service).save(eq("alice"), eq("default"), eq("happy"), any(), eq("image/png"));
+        verify(service).save(eq("alice"), eq("default"), eq("happy"), any(), eq("image/png"), any());
     }
 
     @Test
     void save_moderationBlock_surfacesAs422() {
         when(principalDomain.forScope(any())).thenReturn("default");
-        when(service.save(eq("alice"), any(), eq("happy"), any(), anyString()))
+        when(service.save(eq("alice"), any(), eq("happy"), any(), anyString(), any()))
                 .thenReturn(Mono.error(ApiException.unprocessable("character sticker blocked by content policy")));
 
         client.mutateWith(mockJwt().jwt(j -> j.subject("alice")).authorities(authorities("ROLE_USER")))
@@ -145,7 +145,7 @@ class StickerControllerTest {
                 .exchange()
                 .expectStatus().isBadRequest();
 
-        verify(service, never()).save(anyString(), any(), anyString(), any(), anyString());
+        verify(service, never()).save(anyString(), any(), anyString(), any(), anyString(), any());
     }
 
     @Test
@@ -162,7 +162,7 @@ class StickerControllerTest {
                 .exchange()
                 .expectStatus().isBadRequest();
 
-        verify(service, never()).save(anyString(), any(), anyString(), any(), anyString());
+        verify(service, never()).save(anyString(), any(), anyString(), any(), anyString(), any());
     }
 
     @Test
@@ -177,7 +177,7 @@ class StickerControllerTest {
                 .exchange()
                 .expectStatus().isBadRequest();
 
-        verify(service, never()).save(anyString(), any(), anyString(), any(), anyString());
+        verify(service, never()).save(anyString(), any(), anyString(), any(), anyString(), any());
     }
 
     @Test
@@ -187,7 +187,7 @@ class StickerControllerTest {
                 .body(multipart(pngBytes(), "image/png", "happy"))
                 .exchange()
                 .expectStatus().isUnauthorized();
-        verify(service, never()).save(anyString(), any(), anyString(), any(), anyString());
+        verify(service, never()).save(anyString(), any(), anyString(), any(), anyString(), any());
     }
 
     @Test
@@ -198,7 +198,7 @@ class StickerControllerTest {
                 .body(multipart(pngBytes(), "image/png", "happy"))
                 .exchange()
                 .expectStatus().isForbidden();
-        verify(service, never()).save(anyString(), any(), anyString(), any(), anyString());
+        verify(service, never()).save(anyString(), any(), anyString(), any(), anyString(), any());
     }
 
     // ── list ────────────────────────────────────────────────
@@ -328,5 +328,30 @@ class StickerControllerTest {
         alice.delete().uri("/bff/user/character/stickers/a1").exchange().expectStatus().isNoContent();
         alice.delete().uri("/bff/user/character/stickers/b2").exchange().expectStatus().isNotFound();
         client.delete().uri("/bff/user/character/stickers/a1").exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void theDrawingGoesInWithThePictureAndComesBackLockedDown() {
+        when(principalDomain.forScope(any())).thenReturn("default");
+        when(service.save(any(), any(), any(), any(), any(), eq("<svg/>"))).thenReturn(Mono.just(sticker("st-1", "alice", "happy")));
+        when(service.ownSvg("st-1", "alice")).thenReturn(Mono.just("<svg/>"));
+        when(service.ownSvg("st-2", "alice")).thenReturn(Mono.empty());
+        MultipartBodyBuilder b = new MultipartBodyBuilder();
+        b.part("file", new ByteArrayResource(pngBytes()) {
+            @Override public String getFilename() { return "a.png"; }
+        }).header(HttpHeaders.CONTENT_TYPE, "image/png");
+        b.part("svg", new ByteArrayResource("<svg/>".getBytes()) {
+            @Override public String getFilename() { return "a.svg"; }
+        }).header(HttpHeaders.CONTENT_TYPE, "image/svg+xml");
+        b.part("expression", "happy");
+        var me = client.mutateWith(mockJwt().jwt(j -> j.subject("alice")).authorities(authorities("ROLE_USER")));
+        me.post().uri("/bff/user/character/stickers").contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(BodyInserters.fromMultipartData(b.build())).exchange().expectStatus().isOk();
+        me.get().uri("/bff/user/character/stickers/st-1/svg").exchange().expectStatus().isOk()
+                .expectHeader().contentType("image/svg+xml")
+                .expectHeader().valueEquals("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+                .expectBody(String.class).isEqualTo("<svg/>");
+        me.get().uri("/bff/user/character/stickers/st-2/svg").exchange().expectStatus().isNotFound();
+        me.get().uri("/bff/user/character/stickers/ST..2/svg").exchange().expectStatus().isNotFound();
     }
 }

@@ -80,7 +80,7 @@ public class SvgSanitizerService {
     }
 
     /** DOM-parse with XXE / external-entity / DOCTYPE processing fully disabled. */
-    private Document parseHardened(String xml) {
+    static Document parseHardened(String xml) {
         try {
             DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
             dbf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
