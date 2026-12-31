@@ -59,7 +59,9 @@ class VnCharacterControllerTest extends PostgresTestSupport {
         api.putPreview(as("owner"), id, PNG).block();
         assertThat(api.preview(as("owner"), id).block().getBody()).isEqualTo(PNG);
         assertThat(api.list(as("owner")).blockFirst().preview()).isTrue();
+        assertThat(api.get(as("owner"), id).block().getBody()).isEqualTo(character("Mine"));
         Jwt other = as("other");
+        assertThatThrownBy(() -> api.get(other, id).block()).hasMessageContaining("not found");
         assertThat(api.list(other).collectList().block()).isEmpty();
         assertThatThrownBy(() -> api.use(other, id).block()).hasMessageContaining("not found");
         assertThatThrownBy(() -> api.delete(other, id).block()).hasMessageContaining("not found");

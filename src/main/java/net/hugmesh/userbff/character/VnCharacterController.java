@@ -6,6 +6,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import net.hugmesh.commons.web.ApiException;
 import net.hugmesh.userbff.media.ImageSniffer;
@@ -89,6 +92,14 @@ public class VnCharacterController {
                 : store.add(owner, c.name(), c.definition()))).map(Saved::new);
     }
 
+    @Operation(summary = "One of my characters, as the character maker stored it.", operationId = "vnCharacterGet")
+    @GetMapping(value = "/vn-characters/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public Mono<ResponseEntity<String>> get(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
+        return known(id).flatMap(i -> store.definition(jwt.getSubject(), i))
+                .map(d -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_JSON).body(d))
+                .switchIfEmpty(missing());
+    }
+
     @Operation(summary = "Use this character.", operationId = "vnCharacterUse")
     @PutMapping("/vn-characters/{id}/active")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -114,6 +125,8 @@ public class VnCharacterController {
     }
 
     @Operation(summary = "The small picture of one of my characters.", operationId = "vnCharacterPreview")
+    @ApiResponse(responseCode = "200", description = "The picture, in the format it was stored in.",
+            content = @Content(mediaType = "image/*", schema = @Schema(type = "string", format = "binary")))
     @GetMapping("/vn-characters/{id}/preview")
     public Mono<ResponseEntity<byte[]>> preview(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
         return known(id).flatMap(i -> store.preview(jwt.getSubject(), i))

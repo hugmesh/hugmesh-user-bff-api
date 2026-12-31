@@ -46,6 +46,11 @@ public class VnCharacterStore {
                 .bind("o", owner).map((row, meta) -> row.get("definition", String.class)).one();
     }
 
+    public Mono<String> definition(String owner, String id) {
+        return db.sql("SELECT definition FROM vn_character WHERE id = :i AND owner_subject = :o")
+                .bind("i", id).bind("o", owner).map((row, meta) -> row.get("definition", String.class)).one();
+    }
+
     /** Add a character and use it. */
     public Mono<String> add(String owner, String name, String definition) {
         String id = UUID.randomUUID().toString();
