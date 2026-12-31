@@ -87,6 +87,9 @@
     "name" : "Notification preferences",
     "description" : "Per-category notification preferences (owner = JWT subject, domain-scoped). account-restriction is forced-on / un-silenceable."
   }, {
+    "name" : "Characters",
+    "description" : "Your own 2D characters from the character maker."
+  }, {
     "name" : "Matrix SSO provider",
     "description" : "Sign-in for a person's own Matrix app, gated on the external-client right."
   }, {
@@ -106,6 +109,124 @@
     "description" : "SERVICE-PRINCIPAL ONLY in-app notification delivery (target taken from the body). Honours prefs (account-restriction forced-on) and is idempotent on the source event."
   } ],
   "paths" : {
+    "/bff/user/vn-characters/{id}/preview" : {
+      "get" : {
+        "tags" : [ "Characters" ],
+        "summary" : "The small picture of one of my characters.",
+        "operationId" : "vnCharacterPreview",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "The picture, in the format it was stored in.",
+            "content" : {
+              "image/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "Characters" ],
+        "summary" : "Store the small picture of a character for my own list.",
+        "operationId" : "vnCharacterPutPreview",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "image/png" : {
+              "schema" : {
+                "type" : "string",
+                "format" : "byte"
+              }
+            },
+            "image/webp" : {
+              "schema" : {
+                "type" : "string",
+                "format" : "byte"
+              }
+            },
+            "image/jpeg" : {
+              "schema" : {
+                "type" : "string",
+                "format" : "byte"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/bff/user/vn-characters/{id}/active" : {
+      "put" : {
+        "tags" : [ "Characters" ],
+        "summary" : "Use this character.",
+        "operationId" : "vnCharacterUse",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/bff/user/vn-character" : {
+      "put" : {
+        "tags" : [ "Characters" ],
+        "summary" : "Store the character in use; the first save makes it.",
+        "operationId" : "vnCharacterSave",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "string"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Saved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/user/profile" : {
       "get" : {
         "tags" : [ "Profile" ],
@@ -661,6 +782,55 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/bff/user/vn-characters" : {
+      "get" : {
+        "tags" : [ "Characters" ],
+        "summary" : "My characters; the first one is in use.",
+        "operationId" : "vnCharacterList",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Item"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Characters" ],
+        "summary" : "Add another character and use it.",
+        "operationId" : "vnCharacterAdd",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "string"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Saved"
+                }
+              }
+            }
           }
         }
       }
@@ -2029,6 +2199,70 @@
       "get" : {
         "tags" : [ "probes" ],
         "operationId" : "apiDocs",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/user/vn-characters/{id}" : {
+      "get" : {
+        "tags" : [ "Characters" ],
+        "summary" : "One of my characters, as the character maker stored it.",
+        "operationId" : "vnCharacterGet",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "Characters" ],
+        "summary" : "Delete one of my characters.",
+        "operationId" : "vnCharacterDelete",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/bff/user/vn-character/active" : {
+      "get" : {
+        "tags" : [ "Characters" ],
+        "summary" : "The character in use, as the character maker stored it. 404 when there is none.",
+        "operationId" : "vnCharacterActive",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -3521,6 +3755,26 @@
         }
       }
     },
+    "/bff/user/character/stickers/{slug}" : {
+      "delete" : {
+        "tags" : [ "Character-stickers" ],
+        "summary" : "Delete one of MY stickers. It stays in messages it was already sent in.",
+        "operationId" : "delete_2",
+        "parameters" : [ {
+          "name" : "slug",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/bff/user/blocks/{id}" : {
       "delete" : {
         "tags" : [ "Self-block" ],
@@ -3701,6 +3955,14 @@
   },
   "components" : {
     "schemas" : {
+      "Saved" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          }
+        }
+      },
       "UserProfile" : {
         "type" : "object",
         "properties" : {
@@ -4459,6 +4721,24 @@
           },
           "mfaType" : {
             "type" : "string"
+          }
+        }
+      },
+      "Item" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "preview" : {
+            "type" : "boolean"
           }
         }
       },
