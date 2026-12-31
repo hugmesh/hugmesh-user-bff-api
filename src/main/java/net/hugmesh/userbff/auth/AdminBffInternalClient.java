@@ -677,26 +677,6 @@ public class AdminBffInternalClient {
                 .defaultIfEmpty(new Invite(false, ""));
     }
 
-    /**
-     * Is this Discord user a member of a Discord server an admin opened for sign-up? {@code userId} must be the id
-     * Discord returned for the person, never one they typed: Discord ids are public. Anything but a clear yes
-     * (an admin-bff without this endpoint, a bridge that does not answer) is a no.
-     */
-    public Mono<Boolean> discordServerMember(String userId) {
-        if (http == null) {
-            return stub("discordServerMember");
-        }
-        return http.get().uri("/bff/internal/discord-members/{id}", userId)
-                .retrieve()
-                .bodyToMono(ALLOWLIST_RESPONSE_TYPE)
-                .map(body -> Boolean.TRUE.equals(body.get("invited")))
-                .onErrorResume(e -> {
-                    log.warn("[oauth] could not ask whether a person is in an open Discord server: {}", e.toString());
-                    return Mono.just(false);
-                })
-                .defaultIfEmpty(false);
-    }
-
     private static final org.springframework.core.ParameterizedTypeReference<Map<String, Object>>
             INVITE_RESPONSE_TYPE = new org.springframework.core.ParameterizedTypeReference<>() {};
 
