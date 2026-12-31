@@ -69,6 +69,8 @@ public class ServiceTokenBroker {
     private final WebClient matrix;
     private final WebClient mastodon;
     private final String svcPassword;
+    /** The homeserver's registration token; blank = the homeserver registers without one. */
+    private final String matrixRegistrationToken;
     private final String mastodonEmailDomain;
     private final HsTokenCustody custody;
     private final HsTokenRevocationHashWriter hashWriter;
@@ -108,6 +110,7 @@ public class ServiceTokenBroker {
             @Value("${app.hs-token.matrix-url:https://tuwunel-proxy.hugmesh-backend.svc.cluster.local:4443}") String matrixUrl,
             @Value("${app.hs-token.mastodon-url:https://akkoma-proxy.hugmesh-backend.svc.cluster.local:4443}") String mastodonUrl,
             @Value("${app.hs-token.svc-password}") String svcPassword,
+            @Value("${app.hs-token.matrix-registration-token:}") String matrixRegistrationToken,
             @Value("${app.hs-token.mastodon-email-domain:}") String mastodonEmailDomain,
             HsTokenCustody custody,
             HsTokenRevocationHashWriter hashWriter,
@@ -127,6 +130,7 @@ public class ServiceTokenBroker {
         }
         this.mastodon = mastodonBuilder.build();
         this.svcPassword = svcPassword;
+        this.matrixRegistrationToken = matrixRegistrationToken;
         this.mastodonEmailDomain = mastodonEmailDomain;
         this.custody = custody;
         this.hashWriter = hashWriter;
@@ -159,6 +163,15 @@ public class ServiceTokenBroker {
                        String mastodonEmailDomain,
                        HsTokenCustody custody, HsTokenRevocationHashWriter hashWriter,
                        Function<String, Mono<String>> displayNameLookup) {
+        this(matrix, mastodon, svcPassword, "", mastodonEmailDomain, custody, hashWriter, displayNameLookup);
+    }
+
+    /** Test seam with an explicit Matrix registration token. */
+    ServiceTokenBroker(WebClient matrix, WebClient mastodon, String svcPassword,
+                       String matrixRegistrationToken, String mastodonEmailDomain,
+                       HsTokenCustody custody, HsTokenRevocationHashWriter hashWriter,
+                       Function<String, Mono<String>> displayNameLookup) {
+        this.matrixRegistrationToken = matrixRegistrationToken;
         this.displayNameLookup = displayNameLookup;
         this.matrix = matrix;
         this.mastodon = mastodon;
@@ -223,7 +236,27 @@ public class ServiceTokenBroker {
                                 .thenReturn(token)));
     }
 
-    /** Stage-2 register (dummy UIA) or password-login if the account already exists. */
+    /**
+     * The auth object that answers a homeserver's registration challenge. A server closed to
+     * strangers offers {@code m.login.registration_token}: answer it with the configured token.
+     * Without a token, or when the server offers no such stage, answer {@code m.login.dummy}
+     * (the open-registration flow), which a closed server refuses.
+     */
+    static Map<String, Object> registrationAuth(JsonNode challenge, String token) {
+        String session = challenge.path("session").asText("");
+        if (token != null && !token.isBlank()) {
+            for (JsonNode flow : challenge.path("flows")) {
+                for (JsonNode stage : flow.path("stages")) {
+                    if ("m.login.registration_token".equals(stage.asText())) {
+                        return Map.of("type", "m.login.registration_token", "token", token, "session", session);
+                    }
+                }
+            }
+        }
+        return Map.of("type", "m.login.dummy", "session", session);
+    }
+
+    /** Stage-2 register (the challenge's own stage) or password-login if the account already exists. */
     private Mono<JsonNode> resolveMatrixToken(JsonNode reg, String user) {
         if (reg.hasNonNull("access_token")) {
             // Register succeeded in one step — token is already in the response.
@@ -231,7 +264,7 @@ public class ServiceTokenBroker {
         }
         String session = reg.path("session").asText(null);
         Mono<JsonNode> stage2 = (session != null)
-                ? matrixRegister(user, Map.of("type", "m.login.dummy", "session", session))
+                ? matrixRegister(user, registrationAuth(reg, matrixRegistrationToken))
                 : Mono.empty();
         // Already registered → password login.
         return stage2.filter(r -> r.hasNonNull("access_token"))
