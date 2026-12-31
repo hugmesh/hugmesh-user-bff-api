@@ -388,6 +388,39 @@ public class CasdoorUserClient {
                 .map(r -> ownerOf(r, linkField, providerId));
     }
 
+    /** Accounts read per call, and the most calls: the answer for one page has to fit the client's buffer. */
+    static final int LINK_PAGE = 50;
+    private static final int LINK_PAGES = 200;
+
+    /** Every account with a link of this kind: the provider's id to the username. An error is an error, never "none". */
+    public Mono<Map<String, String>> linksOf(String linkField) {
+        if (http == null) {
+            return Mono.error(new IllegalStateException("Casdoor account reads disabled (casdoor.account.enabled=false)"));
+        }
+        return linkPage(1).expand(p -> p.users().size() < LINK_PAGE || p.number() >= LINK_PAGES
+                        ? Mono.empty() : linkPage(p.number() + 1))
+                .collect(LinkedHashMap::new, (out, page) -> {
+                    for (Object o : page.users()) {
+                        if (o instanceof Map<?, ?> u && u.get(linkField) != null && !u.get(linkField).toString().isBlank()) {
+                            out.put(u.get(linkField).toString(), String.valueOf(u.get("name")));
+                        }
+                    }
+                });
+    }
+
+    private record LinkPage(int number, java.util.List<?> users) { }
+
+    private Mono<LinkPage> linkPage(int number) {
+        return http.get().uri(uri -> uri.path("/api/get-users").queryParam("owner", organization)
+                        .queryParam("p", number).queryParam("pageSize", LINK_PAGE).build())
+                .retrieve().bodyToMono(Map.class).map(r -> {
+                    if (!(r.get("data") instanceof java.util.List<?> users)) {
+                        throw new IllegalStateException("get-users answered without a user list");
+                    }
+                    return new LinkPage(number, users);
+                });
+    }
+
     private static java.util.Optional<String> ownerOf(Map<?, ?> r, String linkField, String providerId) {
         Object data = r == null ? null : r.get("data");
         if (!(data instanceof java.util.List<?> users)) {
