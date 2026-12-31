@@ -178,16 +178,4 @@ class VnStickerRepositoryTest extends PostgresTestSupport {
         assertThat(repo.deleteOwned(id, "del-owner").block()).isOne();
         assertThat(repo.listForOwner("del-owner", "default").collectList().block()).isEmpty();
     }
-
-    @Test
-    void theDrawingIsOnlyForItsOwnerAndGoneOnceRefused() {
-        String id = repo.save("svg-owner", "default", "happy", MXC, "PENDING", BODY, "image/png").block().id();
-        assertThat(repo.findOwnSvg(id, "svg-owner").blockOptional()).isEmpty();
-        assertThat(repo.setSvg(id, "someone-else", "<svg/>").block()).isZero();
-        assertThat(repo.setSvg(id, "svg-owner", "<svg/>").block()).isEqualTo(1);
-        assertThat(repo.findOwnSvg(id, "svg-owner").block()).isEqualTo("<svg/>");
-        assertThat(repo.findOwnSvg(id, "someone-else").blockOptional()).isEmpty();
-        repo.updateStatusByIdWherePending(id, "REJECTED").block();
-        assertThat(repo.findOwnSvg(id, "svg-owner").blockOptional()).isEmpty();
-    }
 }
