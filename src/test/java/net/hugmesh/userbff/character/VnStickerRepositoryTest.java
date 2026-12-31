@@ -170,12 +170,4 @@ class VnStickerRepositoryTest extends PostgresTestSupport {
                     .extracting(VnSticker::expression).containsExactly("smug");
         }
     }
-
-    @Test
-    void onlyTheOwnerDeletesASticker() {
-        String id = repo.save("del-owner", "default", "happy", MXC, "PENDING", BODY, "image/png").block().id();
-        assertThat(repo.deleteOwned(id, "someone-else").block()).isZero();
-        assertThat(repo.deleteOwned(id, "del-owner").block()).isOne();
-        assertThat(repo.listForOwner("del-owner", "default").collectList().block()).isEmpty();
-    }
 }

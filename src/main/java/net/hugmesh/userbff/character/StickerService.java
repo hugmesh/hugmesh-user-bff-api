@@ -131,11 +131,6 @@ public class StickerService {
         return repo.listForOwner(owner, domain);
     }
 
-    /** Delete the owner's own sticker; false when there is no such row of theirs. */
-    public Mono<Boolean> delete(String owner, String id) {
-        return repo.deleteOwned(id, owner).map(n -> n > 0);
-    }
-
     /**
      * The caller's single sticker by id, owner-scoped. A foreign id yields empty — the
      * controller maps that to a 404 (not a 403), so cross-owner existence is never leaked.

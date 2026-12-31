@@ -129,8 +129,4 @@ public class VnStickerRepository {
     public Mono<VnStickerEntity> findAnyByIdWithBody(String id) {
         return repo.findById(id);
     }
-
-    public Mono<Integer> deleteOwned(String id, String ownerSubject) {
-        return repo.deleteOwned(id, ownerSubject);
-    }
 }
