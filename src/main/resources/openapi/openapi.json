@@ -1705,7 +1705,7 @@
       },
       "post" : {
         "tags" : [ "Character-stickers" ],
-        "summary" : "Save a VN-character expression sticker (multipart 'file' = the rendered PNG + 'expression' = a canonical label). The bytes are magic-byte-sniffed (a non-raster/SVG is a 400), size-capped, edge-AI moderated (a blocked sticker is a 422), uploaded to the homeserver media repo, stored status=PENDING, and queued for moderation. Owner = JWT subject.",
+        "summary" : "Save a VN-character expression sticker (multipart 'file' = the rendered PNG + 'expression' = a canonical label). The bytes are magic-byte-sniffed (a non-raster/SVG is a 400), size-capped, edge-AI moderated (a blocked sticker is a 422), uploaded to the homeserver media repo, stored status=PENDING, and queued for moderation. An optional third part 'svg' is the drawing behind the picture; only its owner gets it back, and one that is more than a drawing is a 400. Owner = JWT subject.",
         "operationId" : "save",
         "requestBody" : {
           "content" : {
@@ -1718,6 +1718,10 @@
                     "type" : "string"
                   },
                   "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  },
+                  "svg" : {
                     "type" : "string",
                     "format" : "binary"
                   }
@@ -2918,6 +2922,34 @@
         }
       }
     },
+    "/bff/user/character/stickers/{slug}/svg" : {
+      "get" : {
+        "tags" : [ "Character-stickers" ],
+        "summary" : "The drawing (SVG) behind one of MY stickers. 404 when it has none, or is not mine.",
+        "operationId" : "serveSvg",
+        "parameters" : [ {
+          "name" : "slug",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "The drawing.",
+            "content" : {
+              "image/svg+xml" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/user/character/stickers/{slug}/body" : {
       "get" : {
         "tags" : [ "Character-stickers" ],
@@ -2950,7 +2982,7 @@
       "get" : {
         "tags" : [ "Character-parts" ],
         "summary" : "Serve MY stored, SANITIZED part SVG as a hardened image (image/svg+xml + locked-down CSP). A part that is not mine is a 404. Owner = JWT subject.",
-        "operationId" : "serveSvg",
+        "operationId" : "serveSvg_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",

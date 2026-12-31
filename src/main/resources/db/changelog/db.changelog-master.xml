@@ -137,4 +137,5 @@
     <include file="db/changelog/025-user-card-page.xml"/>
     <!-- 026: the 2D characters of the character maker. -->
     <include file="db/changelog/026-vn-character.xml"/>
+    <include file="db/changelog/027-sticker-svg.xml"/>
 </databaseChangeLog>

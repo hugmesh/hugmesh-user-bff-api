@@ -94,6 +94,14 @@ public interface VnStickerR2dbcRepository
                                                @Param("status") String status);
 
     @Modifying
+    @Query("UPDATE vn_sticker_pack SET svg = :svg WHERE id = :id AND owner_subject = :owner")
+    Mono<Integer> setSvg(@Param("id") String id, @Param("owner") String owner, @Param("svg") String svg);
+
+    @Query("SELECT svg FROM vn_sticker_pack WHERE id = :id AND owner_subject = :owner AND status <> 'REJECTED' "
+            + "AND svg IS NOT NULL")
+    Mono<String> findOwnSvg(@Param("id") String id, @Param("owner") String owner);
+
+    @Modifying
     @Query("DELETE FROM vn_sticker_pack WHERE id = :id AND owner_subject = :owner")
     Mono<Integer> deleteOwned(@Param("id") String id, @Param("owner") String owner);
 }
