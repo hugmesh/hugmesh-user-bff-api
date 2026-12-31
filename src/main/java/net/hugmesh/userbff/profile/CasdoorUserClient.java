@@ -388,17 +388,16 @@ public class CasdoorUserClient {
                 .map(r -> ownerOf(r, linkField, providerId));
     }
 
-    /** Accounts read per call, and the most calls: the answer for one page has to fit the client's buffer. */
-    static final int LINK_PAGE = 50;
-    private static final int LINK_PAGES = 200;
+    /** Accounts read per call (about 5 KB each; the client takes 256 KB), and the most calls. */
+    static final int LINK_PAGE = 20;
+    private static final int LINK_PAGES = 500;
 
     /** Every account with a link of this kind: the provider's id to the username. An error is an error, never "none". */
     public Mono<Map<String, String>> linksOf(String linkField) {
         if (http == null) {
             return Mono.error(new IllegalStateException("Casdoor account reads disabled (casdoor.account.enabled=false)"));
         }
-        return linkPage(1).expand(p -> p.users().size() < LINK_PAGE || p.number() >= LINK_PAGES
-                        ? Mono.empty() : linkPage(p.number() + 1))
+        return linkPage(1).expand(p -> p.last() || p.number() >= LINK_PAGES ? Mono.empty() : linkPage(p.number() + 1))
                 .collect(LinkedHashMap::new, (out, page) -> {
                     for (Object o : page.users()) {
                         if (o instanceof Map<?, ?> u && u.get(linkField) != null && !u.get(linkField).toString().isBlank()) {
@@ -408,7 +407,7 @@ public class CasdoorUserClient {
                 });
     }
 
-    private record LinkPage(int number, java.util.List<?> users) { }
+    private record LinkPage(int number, java.util.List<?> users, boolean last) { }
 
     private Mono<LinkPage> linkPage(int number) {
         return http.get().uri(uri -> uri.path("/api/get-users").queryParam("owner", organization)
@@ -417,7 +416,10 @@ public class CasdoorUserClient {
                     if (!(r.get("data") instanceof java.util.List<?> users)) {
                         throw new IllegalStateException("get-users answered without a user list");
                     }
-                    return new LinkPage(number, users);
+                    // `data2` is the total. Past the end Casdoor repeats its last page, so its size alone cannot end this.
+                    boolean more = users.size() == LINK_PAGE
+                            && r.get("data2") instanceof Number total && total.longValue() > (long) number * LINK_PAGE;
+                    return new LinkPage(number, users, !more);
                 });
     }
 
