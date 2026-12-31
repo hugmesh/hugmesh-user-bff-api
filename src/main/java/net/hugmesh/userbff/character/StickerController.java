@@ -10,6 +10,9 @@ import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -164,6 +167,14 @@ public class StickerController {
      * minutes. Owner-scoped bytes on an owner-blind URL must be no-store, matching
      * the avatar serve and every other authenticated {@code /bff} surface.
      */
+    @Operation(summary = "Delete one of MY stickers. It stays in messages it was already sent in.")
+    @DeleteMapping("/{slug}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> delete(@AuthenticationPrincipal Jwt jwt, @PathVariable String slug) {
+        return (SLUG_SHAPE.matcher(slug).matches() ? service.delete(jwt.getSubject(), slug) : Mono.just(false))
+                .flatMap(gone -> gone ? Mono.empty() : Mono.error(ApiException.notFound("sticker not found")));
+    }
+
     private static ResponseEntity<byte[]> asImageResponse(StickerService.StickerBody body) {
         String type = body.contentType() == null || body.contentType().isBlank()
                 ? MediaType.IMAGE_PNG_VALUE : body.contentType();
