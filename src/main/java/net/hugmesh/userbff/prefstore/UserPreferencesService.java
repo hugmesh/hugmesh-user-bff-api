@@ -142,6 +142,11 @@ public class UserPreferencesService {
     private static final Set<String> TEXT_SIZE_VALUES = Set.of("sm", "md", "lg", "xl");
     private static final Set<String> BOOLEAN_VALUES = Set.of("true", "false");
 
+    /** "true": people in a chat room may see that this account and its linked Discord account are one person. */
+    public static final String DISCORD_SHOW_LINK = "discord.show-link";
+    /** The chat's optional extras, one on/off switch each; the names live in matrix-ui. */
+    private static final java.util.regex.Pattern CHAT_EXTRA = java.util.regex.Pattern.compile("^matrix\\.extra\\.[a-zA-Z]{1,40}$");
+
     private final UserPreferencesStoreRepository repo;
     private final MediaPoisoningProperties mediaProps;
 
@@ -248,9 +253,14 @@ public class UserPreferencesService {
         return APPEARANCE_THEME.equals(k) || UNIVERSAL_THEME.equals(k) || MATRIX_THEME.equals(k);
     }
 
+    private static boolean isSwitch(String key) {
+        return DISCORD_SHOW_LINK.equals(key) || CHAT_EXTRA.matcher(key).matches();
+    }
+
     static boolean isKnownKey(String key) {
         return MEDIA_POISON_DEFAULT.equals(key) || UNIVERSAL_THEME.equals(key) || CARD_THEME.equals(key)
-                || APPEARANCE_KEYS.contains(key) || CHAT_KEYS.contains(key) || MATRIX_KEYS.contains(key);
+                || APPEARANCE_KEYS.contains(key) || CHAT_KEYS.contains(key) || MATRIX_KEYS.contains(key)
+                || isSwitch(key);
     }
 
     /** Validate + canonicalise a value for the given known key. The AI-poison default
@@ -279,6 +289,12 @@ public class UserPreferencesService {
                 throw ApiException.badRequest(key + " must be a theme id: lowercase letters, digits and hyphens");
             }
             return id;
+        }
+        if (isSwitch(key)) {
+            if (!BOOLEAN_VALUES.contains(v)) {
+                throw ApiException.badRequest(key + " must be true or false");
+            }
+            return v;
         }
         if (APPEARANCE_KEYS.contains(key)) {
             return normalizeAppearanceValue(key, v);
