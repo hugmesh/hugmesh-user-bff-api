@@ -2740,59 +2740,6 @@
         }
       }
     },
-    "/bff/user/discord/room-people" : {
-      "get" : {
-        "tags" : [ "discord-people-controller" ],
-        "summary" : "Who on Discord can read the channel behind a chat room, for someone in the room. 404 when the room has no channel. A person's mesh account is named only for moderators, or when they chose to show it.",
-        "operationId" : "roomPeople",
-        "parameters" : [ {
-          "name" : "room",
-          "in" : "query",
-          "required" : true,
-          "schema" : {
-            "pattern" : "![^\\s]{1,254}",
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "object",
-                  "additionalProperties" : {
-                    "type" : "object"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/bff/user/discord/accounts" : {
-      "get" : {
-        "tags" : [ "discord-people-controller" ],
-        "summary" : "Every mesh account in the caller's domain with a linked Discord account (moderators).",
-        "operationId" : "accounts",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/Account"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/bff/user/directory/search" : {
       "get" : {
         "tags" : [ "member-directory-controller" ],
@@ -4917,20 +4864,6 @@
             "type" : "string"
           },
           "visibility" : {
-            "type" : "string"
-          }
-        }
-      },
-      "Account" : {
-        "type" : "object",
-        "properties" : {
-          "discordId" : {
-            "type" : "string"
-          },
-          "username" : {
-            "type" : "string"
-          },
-          "matrixLocalpart" : {
             "type" : "string"
           }
         }

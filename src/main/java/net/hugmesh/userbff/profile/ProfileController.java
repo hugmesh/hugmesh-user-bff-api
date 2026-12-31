@@ -57,14 +57,6 @@ public class ProfileController {
     private final UserProfileRepository profileRepo;
     private final MatrixAvatarPublisher matrixAvatar;
 
-    /** Copies the Discord name and picture of a prepared account, once; absent in tests that do not need it. */
-    private DiscordProfileImport discordProfile;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    void setDiscordProfile(DiscordProfileImport discordProfile) {
-        this.discordProfile = discordProfile;
-    }
-
     public ProfileController(ProfileService profiles, AvatarService avatars,
                              PrincipalDomain principalDomain, CasdoorUserClient casdoor,
                              UserProfileRepository profileRepo, MatrixAvatarPublisher matrixAvatar) {
@@ -132,16 +124,8 @@ public class ProfileController {
 
     @Operation(summary = "Get my profile (owner = JWT subject).")
     @GetMapping
-    public Mono<UserProfile> me(@AuthenticationPrincipal Jwt jwt,
-            org.springframework.http.server.reactive.ServerHttpRequest req) {
-        String owner = jwt.getSubject();
-        String domain = principalDomain.forScope(jwt);
-        Mono<UserProfile> now = profiles.get(owner, domain);
-        if (discordProfile == null) {
-            return now;
-        }
-        return now.flatMap(p -> discordProfile.run(owner, usernameOf(jwt), domain, p)
-                .flatMap(copied -> copied ? publishToCasdoor(jwt, req).then(profiles.get(owner, domain)) : Mono.just(p)));
+    public Mono<UserProfile> me(@AuthenticationPrincipal Jwt jwt) {
+        return profiles.get(jwt.getSubject(), principalDomain.forScope(jwt));
     }
 
     @Operation(summary = "Create/update my profile. The body's userId is ignored — the owner is the JWT subject; the vanity username is derived from the token.")
