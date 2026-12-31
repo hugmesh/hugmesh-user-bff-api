@@ -678,21 +678,6 @@ public class AdminBffInternalClient {
     }
 
     /**
-     * Who on Discord can read the channel behind a Matrix room. Empty when the room has no channel or this mesh has
-     * no bridge (also from an admin-bff that does not know the question yet). The caller checks who may ask.
-     */
-    public Mono<Map<String, Object>> discordRoomPeople(String roomId) {
-        if (http == null) {
-            return stub("discordRoomPeople");
-        }
-        return http.get().uri(b -> b.path("/bff/internal/discord-room-people").queryParam("room", "{room}").build(roomId))
-                .exchangeToMono(r -> r.statusCode().is2xxSuccessful()
-                        ? r.bodyToMono(new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() { })
-                        : r.releaseBody().then(r.statusCode().value() == 404 ? Mono.empty()
-                                : Mono.error(new IllegalStateException("admin-bff answered " + r.statusCode().value()))));
-    }
-
-    /**
      * Is this Discord user a member of a Discord server an admin opened for sign-up? {@code userId} must be the id
      * Discord returned for the person, never one they typed: Discord ids are public. Anything but a clear yes
      * (an admin-bff without this endpoint, a bridge that does not answer) is a no.
