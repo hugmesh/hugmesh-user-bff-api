@@ -103,12 +103,17 @@ public class DiscordPeopleService {
                     idOf.put(username, id);
                 }
             });
-            return Flux.fromIterable(idOf.keySet()).buffer(LOOKUP)
-                    .concatMap(names -> admin.lookupMeshUsers(domains.forScope(jwt), Roles.isSuperadmin(jwt), names))
-                    .flatMapIterable(rows -> rows).filter(u -> idOf.containsKey(u.username()))
-                    .map(u -> new Known(new Account(idOf.get(u.username()), u.username(), u.matrixLocalpart()), u.subject()))
-                    .collectList();
+            return lookUp(idOf, jwt);
         });
+    }
+
+    /** {@code idOf}: username to Discord id. */
+    private Mono<List<Known>> lookUp(Map<String, String> idOf, Jwt jwt) {
+        return Flux.fromIterable(idOf.keySet()).buffer(LOOKUP)
+                .concatMap(names -> admin.lookupMeshUsers(domains.forScope(jwt), Roles.isSuperadmin(jwt), names))
+                .flatMapIterable(rows -> rows).filter(u -> idOf.containsKey(u.username()))
+                .map(u -> new Known(new Account(idOf.get(u.username()), u.username(), u.matrixLocalpart()), u.subject()))
+                .collectList();
     }
 
     private Mono<Map<String, Account>> shown(List<Known> all, Jwt jwt) {
