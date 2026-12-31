@@ -92,8 +92,4 @@ public interface VnStickerR2dbcRepository
     @Query(FLIP_STATUS_WHERE_PENDING)
     Mono<Integer> updateStatusByIdWherePending(@Param("id") String id,
                                                @Param("status") String status);
-
-    @Modifying
-    @Query("DELETE FROM vn_sticker_pack WHERE id = :id AND owner_subject = :owner")
-    Mono<Integer> deleteOwned(@Param("id") String id, @Param("owner") String owner);
 }

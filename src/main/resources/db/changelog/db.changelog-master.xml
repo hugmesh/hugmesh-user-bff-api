@@ -135,6 +135,4 @@
     <include file="db/changelog/024-restamp-default-domain.xml"/>
     <!-- 025: the published card a member shows at their own address. -->
     <include file="db/changelog/025-user-card-page.xml"/>
-    <!-- 026: the 2D characters of the character maker. -->
-    <include file="db/changelog/026-vn-character.xml"/>
 </databaseChangeLog>
