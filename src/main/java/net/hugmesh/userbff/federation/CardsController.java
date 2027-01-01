@@ -42,9 +42,7 @@ public class CardsController {
     public Flux<UserModuleCard> mine(@AuthenticationPrincipal Jwt jwt) {
         // jwt unused here for scoping (the forwarded token scopes upstream), but
         // required so the route stays authenticated + the contract is explicit.
-        // federation-api returns every version a person ever published, superseded and deleted ones
-        // included (deleting a card only stamps its row superseded). "My cards" is the current set.
-        return federation.listMine().filter(c -> c.supersededAt() == null);
+        return federation.listMine();
     }
 
     @Operation(summary = "List versions of one of my cards by slug.")
