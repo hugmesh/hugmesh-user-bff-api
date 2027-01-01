@@ -11,7 +11,6 @@ import net.hugmesh.userbff.federation.FederationModerationModels.FindingRequest;
 import net.hugmesh.userbff.profile.EdgeAiAnalysisClient;
 import net.hugmesh.userbff.profile.MatrixMediaClient;
 import net.hugmesh.userbff.profile.ModerationVerdict;
-import net.hugmesh.userbff.svg.SvgPictureCheck;
 
 /**
  * Owner-enforced save of a VN-CHARACTER EXPRESSION STICKER — a raster (PNG) snapshot the
@@ -125,27 +124,6 @@ public class StickerService {
                 .flatMap(mxc -> repo.save(owner, domain, expression, mxc, STATUS_PENDING,
                         bytes, contentType))
                 .flatMap(sticker -> captureFinding(owner, sticker).thenReturn(sticker));
-    }
-
-    /**
-     * {@link #save}, and beside the picture the drawing it was made from. The picture is what moderators, the forum and
-     * the games see; the drawing goes back only to its owner, who sends it in chat as a file of their own.
-     */
-    public Mono<VnSticker> save(String owner, String domain, String expression,
-                                byte[] bytes, String contentType, String svg) {
-        if (svg == null || svg.isBlank()) {
-            return save(owner, domain, expression, bytes, contentType);
-        }
-        if (!SvgPictureCheck.isOnlyADrawing(svg)) {
-            return Mono.error(ApiException.badRequest("the SVG holds something other than a drawing"));
-        }
-        return save(owner, domain, expression, bytes, contentType)
-                .flatMap(sticker -> repo.setSvg(sticker.id(), owner, svg).thenReturn(sticker));
-    }
-
-    /** The owner's own drawing of a sticker, or empty. */
-    public Mono<String> ownSvg(String slug, String owner) {
-        return repo.findOwnSvg(slug, owner);
     }
 
     /** All of the caller's stickers in their domain, newest first (own data only). */

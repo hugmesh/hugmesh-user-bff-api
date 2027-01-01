@@ -130,15 +130,6 @@ public class VnStickerRepository {
         return repo.findById(id);
     }
 
-    public Mono<Integer> setSvg(String id, String ownerSubject, String svg) {
-        return repo.setSvg(id, ownerSubject, svg);
-    }
-
-    /** The owner's drawing of their own sticker; empty when it has none or was refused. */
-    public Mono<String> findOwnSvg(String id, String ownerSubject) {
-        return repo.findOwnSvg(id, ownerSubject);
-    }
-
     public Mono<Integer> deleteOwned(String id, String ownerSubject) {
         return repo.deleteOwned(id, ownerSubject);
     }
