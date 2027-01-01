@@ -1,6 +1,8 @@
 package net.hugmesh.userbff.auth;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -124,12 +126,16 @@ class NativeLoginControllerTest {
         verify(adminBff).stampCustody(eq("bff_opaque_session"), anyString(), anyString(), eq(3600L));
     }
 
-    @Test
-    void badCredentials_is401_invalidCredentials_noCookie_noExchange() {
+    /** The answer must not tell whether the account exists, how many tries remain, or that it is locked. */
+    @ParameterizedTest
+    @ValueSource(strings = {"The user: hugmesh/alice doesn't exist",
+        "password or code is incorrect, you have 3 remaining chances",
+        "You have entered the wrong password or code too many times, please wait for 15 minutes and try again"})
+    void badCredentials_is401_invalidCredentials_noCookie_noExchange(String casdoorSays) {
         CasdoorLoginClient casdoorLogin = mock(CasdoorLoginClient.class);
         when(casdoorLogin.login(anyString(), anyString(), anyString(), anyString(), anyString(),
                 nullable(String.class), nullable(String.class)))
-                .thenReturn(Mono.just(CasdoorLoginResult.error("password is incorrect")));
+                .thenReturn(Mono.just(CasdoorLoginResult.error(casdoorSays)));
 
         OidcExchangeClient exchange = mock(OidcExchangeClient.class);
         AdminBffInternalClient adminBff = mock(AdminBffInternalClient.class);
@@ -142,7 +148,7 @@ class NativeLoginControllerTest {
                 .expectHeader().doesNotExist("Set-Cookie")
                 .expectBody()
                 .jsonPath("$.error").isEqualTo("invalid_credentials")
-                .jsonPath("$.message").isEqualTo("password is incorrect");
+                .jsonPath("$.message").isEqualTo(SsoAuthController.LOGIN_REFUSED);
 
         verifyNoInteractions(exchange);
         verifyNoInteractions(adminBff);
