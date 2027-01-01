@@ -150,6 +150,13 @@ public class SsoAuthController {
                 .flatMap(result -> loginOutcome(result, pkce, exchange));
     }
 
+    /**
+     * The one answer to every refused sign-in. Casdoor's own wording ("The user ... doesn't
+     * exist", "you have 3 remaining chances") tells a stranger which accounts exist.
+     */
+    static final String LOGIN_REFUSED =
+            "Sign-in failed. Check your username, password and code. After several failed tries, wait 15 minutes.";
+
     /** Map one Casdoor {@code /api/login} outcome to the {@link #login} response. */
     private Mono<ResponseEntity<Object>> loginOutcome(CasdoorLoginClient.CasdoorLoginResult result,
                                                       Pkce pkce, ServerWebExchange exchange) {
@@ -164,7 +171,7 @@ public class SsoAuthController {
                     new MfaChallenge(true, result.mfaTypes())));
             // Bad password / disabled user / wrong passcode → 401, no session.
             case ERROR -> Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED).body((Object)
-                    new LoginError("invalid_credentials", result.message())));
+                    new LoginError("invalid_credentials", LOGIN_REFUSED)));
         };
     }
 
